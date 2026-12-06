@@ -9,6 +9,8 @@ const env = process.env.NODE_ENV || 'production';
 const config = require(path.join(__dirname, '/../config/config.json'))[env];
 
 const { createUploadConfig, createEntityDirectory } = require('../helpers/fileUploadHelper');
+const { normalizeAadhaar, isValidAadhaar, findAadhaarDuplicate } = require('../helpers/aadhaarHelper');
+const { parseDob } = require('../helpers/dateHelper');
 
 // ─── Multer config (user uploads keyed by req.body.dbid) ──────────────────
 const upload_config = createUploadConfig({
@@ -62,7 +64,7 @@ module.exports = {
         attributes: [
           'id', 'f_name', 'l_name', 'email', 'role', 'phone_no', 'designation',
           'departmentId', 'basic_pay', 'pay_matrix', 'service_status', 'transferable',
-          'doa', 'dor', 'dojs', 'dos', 'spouse_f_name', 'spouse_l_name', 'spouse_occ',
+          'doa', 'dor', 'dojs', 'dos', 'dob', 'spouse_f_name', 'spouse_l_name', 'spouse_occ',
           'spouse_acco', 'resid_house', 'photo', 'sign', 'adhar', 'identity', 'appointment',
           'aadhaar_number',
           [Sequelize.col('department.dept_name'), 'department_name']
@@ -73,56 +75,62 @@ module.exports = {
   },
 
   // ── Create user ────────────────────────────────────────────────────────
-  createUser(req, res) {
-    const r = req.body.requestObject || {};
-    const aadhaar_number = r.aadhaar_number ? String(r.aadhaar_number).trim() : null;
+  async createUser(req, res) {
+    try {
+      const r = req.body.requestObject || {};
+      const aadhaar_number = normalizeAadhaar(r.aadhaar_number);
 
-    if (!aadhaar_number) {
-      return res.status(400).send({ status: false, message: 'Aadhaar number is required.' });
+      if (!aadhaar_number) {
+        return res.status(400).send({ status: false, message: 'Aadhaar number is required.' });
+      }
+      if (!isValidAadhaar(aadhaar_number)) {
+        return res.status(400).send({ status: false, message: 'Aadhaar number must be exactly 12 digits.' });
+      }
+
+      const { exists } = await findAadhaarDuplicate(aadhaar_number);
+      if (exists) {
+        return res.status(400).send({ status: false, message: 'Aadhaar number is already registered.' });
+      }
+
+      const dobResult = parseDob(r.dob, { required: true });
+      if (!dobResult.valid) {
+        return res.status(400).send({ status: false, message: dobResult.message });
+      }
+
+      const project = await usersModel.create({
+        f_name: r.f_name,
+        m_name: r.m_name,
+        l_name: r.l_name,
+        gender: r.gender,
+        dob: dobResult.value,
+        email: r.email,
+        role: r.role,
+        phone_no: r.phone_no,
+        designation: r.designation,
+        civic_charge: r.civic_charge,
+        departmentId: r.department,
+        others_dept: r.others_dept,
+        basic_pay: r.basic_pay,
+        pay_matrix: r.pay_matrix,
+        service_status: r.service_status,
+        transferable: r.transferable,
+        doa: r.doa,
+        dor: r.dor,
+        dojs: r.dojs,
+        dos: r.dos,
+        spouse_f_name: r.spouse_f_name,
+        spouse_l_name: r.spouse_l_name,
+        spouse_occ: r.spouse_occ,
+        spouse_acco: r.spouse_acco,
+        resid_house: r.resid_house,
+        aadhaar_number,
+        active: 1
+      });
+      try { module.exports.createDirectory(project); } catch (e) { /* non-fatal */ }
+      return res.status(200).send({ message: project.id, status: true });
+    } catch (err) {
+      return dbError(res, err);
     }
-
-    return usersModel
-      .findOne({ where: { aadhaar_number } })
-      .then(existingUser => {
-        if (existingUser) {
-          return res.status(400).send({ status: false, message: 'Aadhaar number is already registered.' });
-        }
-
-        return usersModel
-          .create({
-            f_name: r.f_name,
-            m_name: r.m_name,
-            l_name: r.l_name,
-            gender: r.gender,
-            email: r.email,
-            role: r.role,
-            phone_no: r.phone_no,
-            designation: r.designation,
-            civic_charge: r.civic_charge,
-            departmentId: r.department,
-            others_dept: r.others_dept,
-            basic_pay: r.basic_pay,
-            pay_matrix: r.pay_matrix,
-            service_status: r.service_status,
-            transferable: r.transferable,
-            doa: r.doa,
-            dor: r.dor,
-            dojs: r.dojs,
-            dos: r.dos,
-            spouse_f_name: r.spouse_f_name,
-            spouse_l_name: r.spouse_l_name,
-            spouse_occ: r.spouse_occ,
-            spouse_acco: r.spouse_acco,
-            resid_house: r.resid_house,
-            aadhaar_number: aadhaar_number,
-            active: 1
-          })
-          .then(project => {
-            try { module.exports.createDirectory(project); } catch (e) { /* non-fatal */ }
-            return res.status(200).send({ message: project.id, status: true });
-          });
-      })
-      .catch(err => dbError(res, err));
   },
 
   // ── File uploads ───────────────────────────────────────────────────────
@@ -206,17 +214,20 @@ module.exports = {
       resid_house: r.resid_house
     };
 
+    const dobResult = parseDob(r.dob, { required: true });
+    if (!dobResult.valid) {
+      return res.status(400).send({ status: false, message: dobResult.message });
+    }
+    newData.dob = dobResult.value;
+
     if (r.aadhaar_number !== undefined && r.aadhaar_number !== null && String(r.aadhaar_number).trim() !== '') {
-      const aadhaar_number = String(r.aadhaar_number).trim();
-      return usersModel
-        .findOne({
-          where: {
-            aadhaar_number,
-            id: { [Sequelize.Op.ne]: r.id }
-          }
-        })
-        .then(existing => {
-          if (existing) {
+      const aadhaar_number = normalizeAadhaar(r.aadhaar_number);
+      if (!isValidAadhaar(aadhaar_number)) {
+        return res.status(400).send({ status: false, message: 'Aadhaar number must be exactly 12 digits.' });
+      }
+      return findAadhaarDuplicate(aadhaar_number, { excludeUserId: r.id })
+        .then(({ exists }) => {
+          if (exists) {
             return res.status(400).send({ status: false, message: 'Aadhaar number is already registered.' });
           }
           newData.aadhaar_number = aadhaar_number;
@@ -256,6 +267,11 @@ module.exports = {
       spouse_acco: r.spouse_acco,
       resid_house: r.resid_house
     };
+    const dobResult = parseDob(r.dob, { required: true });
+    if (!dobResult.valid) {
+      return res.status(400).send({ status: false, message: dobResult.message });
+    }
+    newData.dob = dobResult.value;
     usersModel
       .update(newData, { where: { id: r.user_id } })
       .then(result => res.status(200).send(result))

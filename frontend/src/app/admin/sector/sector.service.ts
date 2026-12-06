@@ -15,7 +15,7 @@ export class SectorService {
     private toastr: ToastrService
   ) { }
 
-  getLocation(req:any, callback:any) {
+  getLocation(req: any, callback: any) {
     const ENDPOINT = `${environment.BASE_URL}/api/getLocation`;
     const requestOptions = {
       headers: this.headers,
@@ -34,8 +34,8 @@ export class SectorService {
       }
     );
   }
-  
-  getSector(req:any, callback:any) {
+
+  getSector(req: any, callback: any) {
     const ENDPOINT = `${environment.BASE_URL}/api/getSector`;
     const requestOptions = {
       headers: this.headers,
@@ -55,15 +55,15 @@ export class SectorService {
     );
   }
 
-  addSector(req:any, callback:any){
+  addSector(req: any, callback: any) {
     const ENDPOINT = `${environment.BASE_URL}/api/addSector`;
     const requestOptions = {
       headers: this.appService.headers,
       method: "post",
       requestObject: req
-      
-      
-    };console.log("mmmmmmmmmmm",requestOptions);
+
+
+    }; console.log("mmmmmmmmmmm", requestOptions);
     this.http.post(ENDPOINT, requestOptions)
       .subscribe(
         (response) => {
@@ -83,15 +83,15 @@ export class SectorService {
         });
   }
 
-  updateSector(req:any, callback:any){
+  updateSector(req: any, callback: any) {
     const ENDPOINT = `${environment.BASE_URL}/api/updateSector`;
     const requestOptions = {
       headers: this.appService.headers,
       method: "post",
       requestObject: req
-      
-      
-    };console.log("mmmmmmmmmmm",requestOptions);
+
+
+    }; console.log("mmmmmmmmmmm", requestOptions);
     this.http.post(ENDPOINT, requestOptions)
       .subscribe(
         (response) => {

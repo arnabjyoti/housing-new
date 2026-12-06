@@ -1,130 +1,425 @@
-<div class="container-fluid bg-style">
-    <div class="container-fluid">
-        <div class="row">
-
-
-
-
-
-
-            <div class="col-md-7 pt-5">
-                <div class="row pt-4">
-                    <div class="col-md-12 pt-5 text-center welcome-txt">
-                        <h1><b>Welcome to the Department of Urban Development & Housing Portal.</b></h1>
-                        <!-- <div class="card custom-card">
-                            <div class="card-header">
-                                Latest News
-                            </div>
-                            <div class="card-body card-body-scrollable">
-                                <p>This is where the latest news will be displayed.</p>
-                                <p>This is where the latest news will be displayed.</p>
-                                <p>This is where the latest news will be displayed.</p>
-                                <p>This is where the latest news will be displayed.</p>
-                            </div>
-                        </div> -->
+<div class="login-wrapper">
+    <!-- Top Branding Header -->
+    <header class="portal-header">
+        <div class="container-fluid px-3 px-lg-5">
+            <div class="d-flex align-items-center justify-content-between py-2 py-md-3">
+                <div class="d-flex align-items-center brand-box">
+                    <img src="assets/image/favicon/favicon.ico" alt="UDD Emblem" class="portal-logo mr-2 mr-md-3">
+                    <div>
+                        <span class="portal-badge-gov">GOVERNMENT OF ARUNACHAL PRADESH</span>
+                        <h1 class="portal-main-heading mb-0">Department of Housing & Urban Affairs</h1>
+                        <span class="portal-sub-heading text-muted d-none d-sm-block">Government Quarter Allotment &
+                            Estate Management Portal</span>
                     </div>
                 </div>
-                <!-- Latest News -->
 
-                <br>
-                <!-- Announcement -->
-                <div class="row">
-                    <div class="col-md-10 offset-md-1">
-                        <div class="card custom-card">
-                            <div class="card-header">
-                                Announcement
+                <div class="d-flex align-items-center portal-header-right">
+                    <div class="header-stat-chip d-none d-md-flex align-items-center mr-2">
+                        <i class="fa-solid fa-file-pdf text-danger mr-2"></i>
+                        <span><b>{{ downloadableFiles.length }}</b> Official Forms</span>
+                    </div>
+                    <!-- Quick Mobile Download Hub Link Button (Visible on mobile when in login mode) -->
+                    <button type="button" class="btn btn-sm btn-mobile-nav-toggle d-lg-none"
+                        (click)="switchMobileView(mobileActiveView === 'login' ? 'downloads' : 'login')">
+                        <i
+                            [class]="mobileActiveView === 'login' ? 'fa-solid fa-file-arrow-down mr-1 text-primary' : 'fa-solid fa-right-to-bracket mr-1 text-success'"></i>
+                        <span>{{ mobileActiveView === 'login' ? 'Forms (' + downloadableFiles.length + ')' : 'Sign In'
+                            }}</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Grid -->
+    <div class="container-fluid px-2 px-sm-3 px-lg-5 py-3 py-lg-4 main-content-area">
+
+        <!-- Mobile Segmented View Switcher (Visible only on mobile/tablet screens < 992px) -->
+        <div class="d-lg-none mobile-segmented-control-wrapper mb-3">
+            <div class="mobile-segmented-control">
+                <button type="button" class="mobile-seg-btn" [class.active]="mobileActiveView === 'login'"
+                    (click)="switchMobileView('login')">
+                    <i class="fa-solid fa-right-to-bracket mr-2"></i>
+                    <span>Portal Sign In</span>
+                </button>
+                <button type="button" class="mobile-seg-btn" [class.active]="mobileActiveView === 'downloads'"
+                    (click)="switchMobileView('downloads')">
+                    <i class="fa-solid fa-file-arrow-down mr-2"></i>
+                    <span>Downloads</span>
+                    <span class="badge badge-pill badge-primary ml-1">{{ downloadableFiles.length }}</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="row align-items-start">
+
+            <!-- LEFT COLUMN: Downloadable Documents & Announcements Hub -->
+            <div class="col-xl-7 col-lg-7 col-md-12 mb-4 mb-lg-0"
+                [ngClass]="{ 'd-none d-lg-block': mobileActiveView !== 'downloads', 'd-block': mobileActiveView === 'downloads' }">
+
+                <div class="portal-hub-card">
+                    <!-- Hub Tabs -->
+                    <div class="hub-tabs-header d-flex align-items-center justify-content-between flex-wrap">
+                        <div class="hub-nav-pills d-flex">
+                            <button type="button" class="hub-tab-btn" [class.active]="activeLeftTab === 'downloads'"
+                                (click)="activeLeftTab = 'downloads'">
+                                <i class="fa-solid fa-file-arrow-down mr-2 text-primary"></i>
+                                <span>Official Downloads</span>
+                                <span class="badge badge-pill badge-count ml-2">{{ downloadableFiles.length }}</span>
+                            </button>
+                            <button type="button" class="hub-tab-btn" [class.active]="activeLeftTab === 'announcements'"
+                                (click)="activeLeftTab = 'announcements'">
+                                <i class="fa-solid fa-bullhorn mr-2 text-warning"></i>
+                                <span>Notices</span>
+                                <span class="badge badge-pill badge-count-muted ml-2">1</span>
+                            </button>
+                        </div>
+
+                        <!-- Batch Download Button -->
+                        <div class="hub-quick-actions d-flex align-items-center mt-2 mt-sm-0">
+                            <button type="button" class="btn btn-sm btn-batch-download" (click)="downloadAllVisible()"
+                                [disabled]="isBatchDownloading || filteredDocuments.length === 0"
+                                title="Download all currently visible documents">
+                                <i class="fa-solid"
+                                    [ngClass]="isBatchDownloading ? 'fa-spinner fa-spin' : 'fa-cloud-arrow-down'"></i>
+                                <span class="ml-1 d-none d-sm-inline">{{ isBatchDownloading ? 'Downloading...' :
+                                    'Download All (' + filteredDocuments.length + ')' }}</span>
+                                <span class="ml-1 d-inline d-sm-none">All ({{ filteredDocuments.length }})</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- TAB 1: DOWNLOADABLE DOCUMENTS -->
+                    <div *ngIf="activeLeftTab === 'downloads'" class="hub-tab-body">
+                        <!-- Search Bar -->
+                        <div class="hub-filter-section mb-3">
+                            <div class="doc-search-wrapper">
+                                <i class="fa-solid fa-magnifying-glass doc-search-icon"></i>
+                                <input type="text" class="form-control doc-search-input"
+                                    placeholder="Search forms, certificates, or keywords (e.g. HRA, Transfer)..."
+                                    [(ngModel)]="docSearchQuery" autocomplete="off">
+                                <button *ngIf="docSearchQuery" (click)="clearSearch()" class="btn-clear-doc-search"
+                                    title="Clear search">
+                                    <i class="fa-solid fa-xmark"></i>
+                                </button>
                             </div>
-                            <div class="card-body card-body-scrollable">
-                                <!-- Announcement content goes here -->
-                                <p>No recent announcement</p>
+
+                            <!-- Swipeable Category Filter Chips Carousel for touch & desktop -->
+                            <div class="category-chips-track-wrapper mt-3">
+                                <div class="category-chips-track d-flex align-items-center">
+                                    <button type="button" class="cat-chip" [class.active]="activeDocCategory === 'All'"
+                                        (click)="setCategory('All')">
+                                        All Documents <span class="chip-num">({{ docCounts.all }})</span>
+                                    </button>
+                                    <button type="button" class="cat-chip"
+                                        [class.active]="activeDocCategory === 'Forms'" (click)="setCategory('Forms')">
+                                        <i class="fa-solid fa-file-lines mr-1 text-primary"></i> Forms <span
+                                            class="chip-num">({{ docCounts.forms }})</span>
+                                    </button>
+                                    <button type="button" class="cat-chip"
+                                        [class.active]="activeDocCategory === 'Certificates'"
+                                        (click)="setCategory('Certificates')">
+                                        <i class="fa-solid fa-certificate mr-1 text-success"></i> Certificates <span
+                                            class="chip-num">({{ docCounts.certificates }})</span>
+                                    </button>
+                                    <button type="button" class="cat-chip"
+                                        [class.active]="activeDocCategory === 'Undertakings'"
+                                        (click)="setCategory('Undertakings')">
+                                        <i class="fa-solid fa-file-signature mr-1 text-warning"></i> Undertakings <span
+                                            class="chip-num">({{ docCounts.undertakings }})</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Mobile Search Results Count -->
+                            <div class="d-flex align-items-center justify-content-between mt-2 pt-1 px-1">
+                                <span class="text-muted small">
+                                    Showing <b>{{ filteredDocuments.length }}</b> of {{ downloadableFiles.length }}
+                                    files
+                                </span>
+                                <span *ngIf="activeDocCategory !== 'All' || docSearchQuery"
+                                    (click)="clearSearch(); setCategory('All')"
+                                    class="text-primary small font-weight-bold reset-link">
+                                    Reset Filters
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- Documents List Container with smooth scrollbar -->
+                        <div class="docs-scroll-container">
+                            <!-- Empty Search State -->
+                            <div *ngIf="filteredDocuments.length === 0" class="docs-empty-state text-center py-5">
+                                <div class="empty-icon-wrap mb-3">
+                                    <i class="fa-solid fa-folder-open text-muted"></i>
+                                </div>
+                                <h6 class="font-weight-bold mb-1">No matching documents found</h6>
+                                <p class="text-muted small mb-3">No files matched "{{ docSearchQuery }}". Try a
+                                    different search term or category.</p>
+                                <button type="button" class="btn btn-sm btn-outline-primary"
+                                    (click)="clearSearch(); setCategory('All')">
+                                    <i class="fa-solid fa-rotate-left mr-1"></i> Show All 14 Files
+                                </button>
+                            </div>
+
+                            <!-- Document Item Cards (Fully Mobile & Desktop Optimized) -->
+                            <div class="doc-card-item" *ngFor="let doc of filteredDocuments; let i = index">
+                                <div class="doc-card-body">
+                                    <!-- Top Row: PDF Badge + Title & Meta -->
+                                    <div class="d-flex align-items-start">
+                                        <div class="pdf-stamp-badge mr-2 mr-sm-3 flex-shrink-0" title="PDF Document">
+                                            <i class="fa-solid fa-file-pdf"></i>
+                                            <span class="pdf-badge-tag">PDF</span>
+                                        </div>
+
+                                        <div class="doc-info-block flex-grow-1 min-w-0">
+                                            <div class="d-flex align-items-start justify-content-between flex-wrap">
+                                                <h6 class="doc-card-title mb-1 mr-2">{{ doc.title }}</h6>
+                                                <span class="doc-category-badge flex-shrink-0"
+                                                    [ngClass]="doc.badgeClass">
+                                                    {{ doc.category }}
+                                                </span>
+                                            </div>
+                                            <p class="doc-card-desc mb-2 text-muted">
+                                                {{ doc.description }}
+                                            </p>
+                                            <div class="doc-meta-tags d-flex align-items-center flex-wrap">
+                                                <span class="meta-tag meta-size mr-2">
+                                                    <i class="fa-solid fa-database mr-1"></i> {{ doc.size }}
+                                                </span>
+                                                <span
+                                                    class="meta-tag meta-filename text-truncate d-none d-sm-inline-flex"
+                                                    title="{{ doc.fileName }}">
+                                                    <i class="fa-solid fa-file-circle-check mr-1"></i> {{ doc.fileName
+                                                    }}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Bottom Action Bar: Responsive Touch-Friendly Buttons -->
+                                    <div
+                                        class="doc-action-bar mt-2 pt-2 border-top d-flex align-items-center justify-content-between flex-wrap">
+                                        <div class="d-flex align-items-center flex-grow-1 mr-2 action-btns-wrap">
+                                            <!-- View / Preview Button -->
+                                            <a [href]="doc.encodedUrl" target="_blank" rel="noopener noreferrer"
+                                                class="btn btn-doc-view flex-fill mr-2"
+                                                title="Preview document in new tab">
+                                                <i class="fa-solid fa-eye mr-1"></i>
+                                                <span>View</span>
+                                            </a>
+
+                                            <!-- Direct Download Button -->
+                                            <a [href]="doc.encodedUrl" [download]="doc.fileName"
+                                                (click)="downloadDocument(doc, $event)"
+                                                class="btn btn-doc-download flex-fill" title="Download to device">
+                                                <i class="fa-solid fa-download mr-1"></i>
+                                                <span>Download</span>
+                                                <small class="d-none d-md-inline ml-1 font-weight-normal">({{ doc.size
+                                                    }})</small>
+                                            </a>
+                                        </div>
+
+                                        <!-- Share / Copy Link Icon Button -->
+                                        <button type="button" class="btn btn-doc-share flex-shrink-0"
+                                            (click)="shareDocument(doc)" title="Share or copy direct link">
+                                            <i class="fa-solid fa-share-nodes"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Card Footer Tip -->
+                        <div class="hub-footer-hint mt-3 d-flex align-items-center">
+                            <i class="fa-solid fa-circle-info text-primary mr-2 flex-shrink-0"></i>
+                            <span class="small text-muted">
+                                <b>Note:</b> All forms are in standard PDF format. Download, fill required sections,
+                                obtain competent departmental endorsements, and upload via the portal after logging in.
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- TAB 2: ANNOUNCEMENTS & NOTICES -->
+                    <div *ngIf="activeLeftTab === 'announcements'" class="hub-tab-body">
+                        <div class="announcement-item card mb-3 border-left-primary">
+                            <div class="card-body py-3">
+                                <div class="d-flex align-items-center justify-content-between mb-2">
+                                    <span class="badge badge-primary px-2 py-1"><i
+                                            class="fa-solid fa-bullhorn mr-1"></i> General Notice</span>
+                                    <small class="text-muted"><i class="fa-regular fa-calendar mr-1"></i> Active
+                                        Session</small>
+                                </div>
+                                <h6 class="font-weight-bold mb-1">Standard Quarter Allotment & Clearances Notice</h6>
+                                <p class="text-muted small mb-0">
+                                    All government employees applying for new quarter allotment, transfer, or retention
+                                    are requested to use the updated standard formats available in the <b>Official
+                                        Downloads</b> tab. Submissions with outdated forms are liable to rejection.
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="announcement-item card border-left-success">
+                            <div class="card-body py-3">
+                                <div class="d-flex align-items-center justify-content-between mb-2">
+                                    <span class="badge badge-success px-2 py-1"><i
+                                            class="fa-solid fa-clock-rotate-left mr-1"></i> Mandatory Checklist</span>
+                                    <small class="text-muted">No Dues Certificate</small>
+                                </div>
+                                <h6 class="font-weight-bold mb-1">No Dues Clearance for Retiring & Transferred Employees
+                                </h6>
+                                <p class="text-muted small mb-0">
+                                    Before vacating any government quarter, ensure the <b>No Dues Certificate</b> is
+                                    countersigned by the concerned Executive Engineer and all electricity and municipal
+                                    bills are fully settled.
+                                </p>
                             </div>
                         </div>
                     </div>
                 </div>
+
+                <!-- Mobile Quick Switch to Login Card Prompt -->
+                <div class="d-lg-none mt-3 text-center">
+                    <button type="button"
+                        class="btn btn-outline-light btn-block py-2 font-weight-bold mobile-switch-banner-btn"
+                        (click)="switchMobileView('login')">
+                        <i class="fa-solid fa-right-to-bracket mr-2 text-warning"></i> Ready to Apply? Go to Portal Sign
+                        In &rarr;
+                    </button>
+                </div>
             </div>
 
-            <!-- Second Column -->
-            <div class="col-md-5 pt-5">
-                <div class="row pt-5">
+            <!-- RIGHT COLUMN: Secure Login Form (Compact & Clean) -->
+            <div class="col-xl-5 col-lg-5 col-md-12"
+                [ngClass]="{ 'd-none d-lg-block': mobileActiveView !== 'login', 'd-block': mobileActiveView === 'login' }">
 
-                    <div class="container-fluid pt-5">
-                        <div class="row pt-4">
-                            <div class="col-8 offset-md-2 border rounded py-5 form-bg text-white">
-                                <!-- Your content goes here -->
-                                <div class="row">
-                                    <div class="col-md-12 text-center">
-                                        <img src="../../assets/image/favicon/favicon.ico">
-                                    </div>
-                                    <div class="col-md-12 text-center">
-                                        <h1>Login</h1>
-                                    </div>
-                                </div>
-                                <div class="form-row">
+                <div class="login-card-container">
+                    <div class="login-card-box p-3 p-sm-4">
+                        <!-- Login Header -->
+                        <div class="text-center mb-3">
+                            <div class="login-avatar-wrap mb-2">
+                                <img src="assets/image/favicon/favicon.ico" alt="Portal Logo" class="login-avatar-img">
+                            </div>
+                            <h2 class="login-title mb-1">Portal Sign In</h2>
+                            <p class="login-subtitle text-muted small mb-0">
+                                Enter your registered mobile or email to proceed.
+                            </p>
+                        </div>
 
-                                    <div class="form-group col-md-12">
-                                        <label class="radio-space">
-                                            <input type="radio" name="choice" [(ngModel)]="selectedValue" value="mobile" />
-                                            Mobile Number
-                                        </label>
-
-                                        <label class="radio-space">
-                                            <input type="radio" name="choice" [(ngModel)]="selectedValue" value="email" />
-                                            Email Address
-                                        </label>
-                                    </div>
-                                    <div class="form-group col-md-12 mt-2">
-                                        <input [type]="selectedValue === 'mobile' ? 'tel' : 'email'"
-                                            class="form-control" [ngClass]="showVerify ? 'is-valid' : ''" [placeholder]="
-                                                selectedValue === 'mobile'
-                                                    ? 'Enter mobile number'
-                                                    : 'Enter email address'
-                                                " [(ngModel)]="inputData.email" />
-                                    </div>
-                                    <div class="form-group col-md-12" *ngIf="!showOTPInput">
-                                        <button class="btn btn-success btn-block" (click)="checkButton()"
-                                            [disabled]="isRegister" placeholder="OTP">Send OTP</button>
-                                    </div>
+                        <!-- Login Method Toggle Tabs -->
+                        <div class="login-method-toggle mb-3">
+                            <div class="row no-gutters">
+                                <div class="col-6">
+                                    <button type="button" class="method-btn w-100"
+                                        [class.active]="selectedValue === 'email'" (click)="selectedValue = 'email'">
+                                        <i class="fa-solid fa-envelope mr-1"></i> Email ID
+                                    </button>
                                 </div>
-                                <div class="form-row" *ngIf="showOTPInput && !showVerify">
-                                    <div class="form-group col-md-12">
-                                        <input type="number" [(ngModel)]="OTP.otp1" class="form-control"
-                                            maxlength="1" />
-                                    </div>
-                                    <div class="form-group col-md-6">
-                                        <button (click)="verifyOtpData()" *ngIf="showOTPInput"
-                                            class="btn btn-block btn-danger" [disabled]="isRegister">Verify OTP</button>
-                                    </div>
-                                    <div class="form-group col-md-6">
-                                        <button (click)="checkButton()" *ngIf="showOTPInput"
-                                            class="btn btn-block btn-warning" [disabled]="isRegister">Resend
-                                            OTP</button>
-                                    </div>
-                                </div>
-                                <div class="form-check pt-2 p-0 h6">
-                                    <label class="form-check-label" for="exampleCheck1">Don't have an account? <a
-                                            routerLink="/register">Sign Up</a></label>
+                                <div class="col-6">
+                                    <button type="button" class="method-btn w-100"
+                                        [class.active]="selectedValue === 'mobile'" (click)="selectedValue = 'mobile'">
+                                        <i class="fa-solid fa-mobile-screen mr-1"></i> Mobile No.
+                                    </button>
                                 </div>
                             </div>
                         </div>
+
+                        <!-- Form Input Block -->
+                        <div class="form-group mb-3">
+                            <label class="input-label font-weight-bold small text-secondary mb-1">
+                                <i
+                                    [class]="selectedValue === 'mobile' ? 'fa-solid fa-mobile mr-1' : 'fa-solid fa-at mr-1'"></i>
+                                {{ selectedValue === 'mobile' ? '10-Digit Mobile Number' : 'Registered Email Address' }}
+                            </label>
+                            <div class="input-group login-input-group">
+                                <div class="input-group-prepend" *ngIf="selectedValue === 'mobile'">
+                                    <span class="input-group-text bg-light font-weight-bold text-muted px-2">+91</span>
+                                </div>
+                                <input [type]="selectedValue === 'mobile' ? 'tel' : 'email'"
+                                    [attr.inputmode]="selectedValue === 'mobile' ? 'tel' : 'email'"
+                                    class="form-control login-input-field" [ngClass]="showVerify ? 'is-valid' : ''"
+                                    [placeholder]="selectedValue === 'mobile' ? 'Enter mobile number' : 'name@example.gov.in'"
+                                    [(ngModel)]="inputData.email" autocomplete="username" />
+                            </div>
+                        </div>
+
+                        <!-- Send OTP Button -->
+                        <div class="form-group mb-2" *ngIf="!showOTPInput">
+                            <button type="button" class="btn btn-primary btn-block btn-login-submit"
+                                (click)="checkButton()" [disabled]="isRegister">
+                                <i class="fa-solid fa-paper-plane mr-2"></i> Send OTP
+                            </button>
+                        </div>
+
+                        <!-- OTP Verification Block -->
+                        <div class="otp-verification-section" *ngIf="showOTPInput && !showVerify">
+                            <div class="alert alert-info py-2 px-3 small mb-2 d-flex align-items-center">
+                                <i class="fa-solid fa-shield-cat mr-2"></i>
+                                <span>OTP sent to your {{ selectedValue === 'mobile' ? 'mobile number' : 'email'
+                                    }}.</span>
+                            </div>
+
+                            <div class="form-group mb-2">
+                                <label class="input-label font-weight-bold small text-secondary mb-1">
+                                    <i class="fa-solid fa-key mr-1"></i> Enter 6-Digit OTP
+                                </label>
+                                <input type="number" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code"
+                                    [(ngModel)]="OTP.otp1"
+                                    class="form-control otp-input-field text-center font-weight-bold"
+                                    placeholder="••••••" maxlength="6" />
+                            </div>
+
+                            <div class="row g-2 mb-2">
+                                <div class="col-6">
+                                    <button type="button" (click)="verifyOtpData()"
+                                        class="btn btn-success btn-block btn-verify-otp" [disabled]="isRegister">
+                                        <i class="fa-solid fa-circle-check mr-1"></i> Verify OTP
+                                    </button>
+                                </div>
+                                <div class="col-6">
+                                    <button type="button" (click)="checkButton()"
+                                        class="btn btn-outline-secondary btn-block btn-resend-otp"
+                                        [disabled]="isRegister">
+                                        <i class="fa-solid fa-rotate-right mr-1"></i> Resend
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Sign Up Footer -->
+                        <div class="login-card-footer text-center pt-2 mt-2 border-top">
+                            <span class="text-muted small">Don't have an account?</span>
+                            <a routerLink="/register" class="font-weight-bold ml-1 register-link">
+                                Sign Up <i class="fa-solid fa-arrow-right-long ml-1"></i>
+                            </a>
+                        </div>
+                    </div>
+
+                    <!-- Mobile Promo Banner to Browse Downloads -->
+                    <div class="d-lg-none mt-2">
+                        <div class="mobile-downloads-prompt-card p-2 px-3 d-flex align-items-center justify-content-between"
+                            (click)="switchMobileView('downloads')">
+                            <div class="d-flex align-items-center">
+                                <div class="prompt-icon-wrap mr-2">
+                                    <i class="fa-solid fa-folder-open text-primary"></i>
+                                </div>
+                                <div>
+                                    <h6 class="mb-0 font-weight-bold text-dark small">Need Official Forms?</h6>
+                                    <small class="text-muted">14 printable forms & certificates</small>
+                                </div>
+                            </div>
+                            <span
+                                class="btn btn-sm btn-light border font-weight-bold flex-shrink-0 ml-2 py-1 px-2 small">
+                                Browse &rarr;
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- Compact Security Trust Badge -->
+                    <div class="text-center mt-2 text-muted small trust-meta">
+                        <span><i class="fa-solid fa-lock mr-1 text-success"></i> 256-bit SSL Encrypted & Secure</span>
                     </div>
                 </div>
-
             </div>
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
         </div>
     </div>

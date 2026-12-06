@@ -107,7 +107,8 @@
       </a>
 
       <!-- Department (Admin Privilage) -->
-      <a routerLink="/department" class="nav-item" routerLinkActive="active" *ngIf="permission.addDepartmentPrivilage" (click)="closeMobileSidebar()">
+      <a routerLink="/department" class="nav-item" routerLinkActive="active" *ngIf="permission.addDepartmentPrivilage"
+        (click)="closeMobileSidebar()">
         <span class="nav-icon"><i class="fas fa-sitemap"></i></span>
         <span class="nav-label">Department</span>
       </a>
@@ -124,23 +125,28 @@
             <i class="fas fa-chevron-right group-arrow"></i>
           </button>
           <div class="nav-submenu" *ngIf="isDropdownOpen('adminQuarter')">
-            <a routerLink="/quarter-request" class="submenu-item" routerLinkActive="active" (click)="closeMobileSidebar()">
+            <a routerLink="/quarter-request" class="submenu-item" routerLinkActive="active"
+              (click)="closeMobileSidebar()">
               <i class="fas fa-file-invoice"></i>
               <span>Online Applicants</span>
             </a>
-            <a routerLink="/quarter/list-of-quarter-allotted" class="submenu-item" routerLinkActive="active" (click)="closeMobileSidebar()">
+            <a routerLink="/quarter/list-of-quarter-allotted" class="submenu-item" routerLinkActive="active"
+              (click)="closeMobileSidebar()">
               <i class="fas fa-tasks"></i>
               <span>Quarter Allotted List</span>
             </a>
-            <a routerLink="/quarter/Renewal-of-quarters" class="submenu-item" routerLinkActive="active" (click)="closeMobileSidebar()">
+            <a routerLink="/quarter/Renewal-of-quarters" class="submenu-item" routerLinkActive="active"
+              (click)="closeMobileSidebar()">
               <i class="fas fa-sync-alt"></i>
               <span>Renewal of Quarters</span>
             </a>
-            <a routerLink="/quarter/Details-of-encroachment" class="submenu-item" routerLinkActive="active" (click)="closeMobileSidebar()">
+            <a routerLink="/quarter/Details-of-encroachment" class="submenu-item" routerLinkActive="active"
+              (click)="closeMobileSidebar()">
               <i class="fas fa-exclamation-triangle"></i>
               <span>Encroachment Details</span>
             </a>
-            <a routerLink="/quarter/Court-cases" class="submenu-item" routerLinkActive="active" (click)="closeMobileSidebar()">
+            <a routerLink="/quarter/Court-cases" class="submenu-item" routerLinkActive="active"
+              (click)="closeMobileSidebar()">
               <i class="fas fa-gavel"></i>
               <span>Court Cases</span>
             </a>
@@ -155,19 +161,23 @@
             <i class="fas fa-chevron-right group-arrow"></i>
           </button>
           <div class="nav-submenu" *ngIf="isDropdownOpen('adminAddNew')">
-            <a routerLink="/quarter/location" class="submenu-item" routerLinkActive="active" (click)="closeMobileSidebar()">
+            <a routerLink="/quarter/location" class="submenu-item" routerLinkActive="active"
+              (click)="closeMobileSidebar()">
               <i class="fas fa-map-marker-alt"></i>
               <span>Locations</span>
             </a>
-            <a routerLink="/quarter/sector" class="submenu-item" routerLinkActive="active" (click)="closeMobileSidebar()">
+            <a routerLink="/quarter/sector" class="submenu-item" routerLinkActive="active"
+              (click)="closeMobileSidebar()">
               <i class="fas fa-layer-group"></i>
               <span>Sectors</span>
             </a>
-            <a routerLink="/quarter/quarter-details" class="submenu-item" routerLinkActive="active" (click)="closeMobileSidebar()">
+            <a routerLink="/quarter/quarter-details" class="submenu-item" routerLinkActive="active"
+              (click)="closeMobileSidebar()">
               <i class="fas fa-home"></i>
               <span>Quarter Master</span>
             </a>
-            <a routerLink="/quarter/satellite-images" class="submenu-item" routerLinkActive="active" *ngIf="user?.role === 'admin'" (click)="closeMobileSidebar()">
+            <a routerLink="/quarter/satellite-images" class="submenu-item" routerLinkActive="active"
+              *ngIf="user?.role === 'admin'" (click)="closeMobileSidebar()">
               <i class="fas fa-satellite"></i>
               <span>Satellite Imagery</span>
             </a>
@@ -176,13 +186,19 @@
 
         <!-- SuperAdmin Deletions -->
         <ng-container *ngIf="user?.role === 'admin' && user?.accessKeyword === 'SuperAdmin'">
-          <a routerLink="/quarter-delete-requests" class="nav-item" routerLinkActive="active" (click)="closeMobileSidebar()">
+          <a routerLink="/quarter-delete-requests" class="nav-item" routerLinkActive="active"
+            (click)="closeMobileSidebar()">
             <span class="nav-icon"><i class="fas fa-trash-alt"></i></span>
             <span class="nav-label">Quarter Deletion Req.</span>
           </a>
-          <a routerLink="/encroachment-delete-requests" class="nav-item" routerLinkActive="active" (click)="closeMobileSidebar()">
+          <a routerLink="/encroachment-delete-requests" class="nav-item" routerLinkActive="active"
+            (click)="closeMobileSidebar()">
             <span class="nav-icon"><i class="fas fa-folder-minus"></i></span>
             <span class="nav-label">Encroach Deletion Req.</span>
+          </a>
+          <a routerLink="/activity-logs" class="nav-item" routerLinkActive="active" (click)="closeMobileSidebar()">
+            <span class="nav-icon"><i class="fas fa-history"></i></span>
+            <span class="nav-label">Activity Logs</span>
           </a>
         </ng-container>
       </ng-container>
@@ -198,30 +214,36 @@
             <i class="fas fa-chevron-right group-arrow"></i>
           </button>
           <div class="nav-submenu" *ngIf="isDropdownOpen('adminCertificates')">
-            <a routerLink="/no-dues-request" class="submenu-item" routerLinkActive="active" (click)="closeMobileSidebar()">
+            <a routerLink="/no-dues-request" class="submenu-item" routerLinkActive="active"
+              (click)="closeMobileSidebar()">
               <i class="fas fa-stamp"></i>
               <span>No Due (Election)</span>
             </a>
-            <a routerLink="/no-dues-pension-request" class="submenu-item" routerLinkActive="active" (click)="closeMobileSidebar()">
+            <a routerLink="/no-dues-pension-request" class="submenu-item" routerLinkActive="active"
+              (click)="closeMobileSidebar()">
               <i class="fas fa-user-clock"></i>
               <span>No Due (Pension)</span>
             </a>
-            <a routerLink="/noc-macp-request" class="submenu-item" routerLinkActive="active" (click)="closeMobileSidebar()">
+            <a routerLink="/noc-macp-request" class="submenu-item" routerLinkActive="active"
+              (click)="closeMobileSidebar()">
               <i class="fas fa-shield-alt"></i>
               <span>NOC (MACP)</span>
             </a>
-            <a routerLink="/noc-promotion-request" class="submenu-item" routerLinkActive="active" (click)="closeMobileSidebar()">
+            <a routerLink="/noc-promotion-request" class="submenu-item" routerLinkActive="active"
+              (click)="closeMobileSidebar()">
               <i class="fas fa-award"></i>
               <span>NOC (Promotion)</span>
             </a>
-            <a routerLink="/non-accomodation-request" class="submenu-item" routerLinkActive="active" (click)="closeMobileSidebar()">
+            <a routerLink="/non-accomodation-request" class="submenu-item" routerLinkActive="active"
+              (click)="closeMobileSidebar()">
               <i class="fas fa-ban"></i>
               <span>Non-Accommodation</span>
             </a>
           </div>
         </div>
 
-        <a routerLink="/repair_maintenance_request" class="nav-item" routerLinkActive="active" (click)="closeMobileSidebar()">
+        <a routerLink="/repair_maintenance_request" class="nav-item" routerLinkActive="active"
+          (click)="closeMobileSidebar()">
           <span class="nav-icon"><i class="fas fa-wrench"></i></span>
           <span class="nav-label">Repair & Maintenance</span>
         </a>
@@ -238,15 +260,18 @@
             <i class="fas fa-chevron-right group-arrow"></i>
           </button>
           <div class="nav-submenu" *ngIf="isDropdownOpen('citizenQuarter')">
-            <a routerLink="/apply-quarter" class="submenu-item" routerLinkActive="active" (click)="closeMobileSidebar()">
+            <a routerLink="/apply-quarter" class="submenu-item" routerLinkActive="active"
+              (click)="closeMobileSidebar()">
               <i class="fas fa-paper-plane"></i>
               <span>Apply for Quarter</span>
             </a>
-            <a routerLink="/renewal-quarter" class="submenu-item" routerLinkActive="active" (click)="closeMobileSidebar()">
+            <a routerLink="/renewal-quarter" class="submenu-item" routerLinkActive="active"
+              (click)="closeMobileSidebar()">
               <i class="fas fa-sync-alt"></i>
               <span>Renewal of Quarter</span>
             </a>
-            <a routerLink="/repair_maintenance" class="submenu-item" routerLinkActive="active" (click)="closeMobileSidebar()">
+            <a routerLink="/repair_maintenance" class="submenu-item" routerLinkActive="active"
+              (click)="closeMobileSidebar()">
               <i class="fas fa-tools"></i>
               <span>Repair Request</span>
             </a>
@@ -254,7 +279,8 @@
         </div>
 
         <div class="nav-group" [class.expanded]="isDropdownOpen('citizenCertificates')">
-          <button class="nav-item nav-group-header" (click)="toggleDropdown('citizenCertificates', $event)" type="button">
+          <button class="nav-item nav-group-header" (click)="toggleDropdown('citizenCertificates', $event)"
+            type="button">
             <span class="nav-icon"><i class="fas fa-shield-alt"></i></span>
             <span class="nav-label">Apply Certificate</span>
             <i class="fas fa-chevron-right group-arrow"></i>
@@ -264,7 +290,8 @@
               <i class="fas fa-file-alt"></i>
               <span>No Due (Election)</span>
             </a>
-            <a routerLink="/no-dues-pension" class="submenu-item" routerLinkActive="active" (click)="closeMobileSidebar()">
+            <a routerLink="/no-dues-pension" class="submenu-item" routerLinkActive="active"
+              (click)="closeMobileSidebar()">
               <i class="fas fa-file-contract"></i>
               <span>No Due (Pension)</span>
             </a>
@@ -272,11 +299,13 @@
               <i class="fas fa-medal"></i>
               <span>NOC (MACP)</span>
             </a>
-            <a routerLink="/noc-promotion" class="submenu-item" routerLinkActive="active" (click)="closeMobileSidebar()">
+            <a routerLink="/noc-promotion" class="submenu-item" routerLinkActive="active"
+              (click)="closeMobileSidebar()">
               <i class="fas fa-award"></i>
               <span>NOC (Promotion)</span>
             </a>
-            <a routerLink="/non-accomodation" class="submenu-item" routerLinkActive="active" (click)="closeMobileSidebar()">
+            <a routerLink="/non-accomodation" class="submenu-item" routerLinkActive="active"
+              (click)="closeMobileSidebar()">
               <i class="fas fa-ban"></i>
               <span>Non-Accommodation</span>
             </a>

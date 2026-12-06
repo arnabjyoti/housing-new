@@ -51,4 +51,71 @@ button {
   .mat-column-sector {
     text-align: center;
   }
+
+  .dup-summary-card {
+    border-left: 4px solid #6c757d;
+  }
+  .dup-card-ok {
+    border-left-color: #28a745;
+  }
+  .dup-card-warn {
+    border-left-color: #ffc107;
+  }
+  .dup-card-danger {
+    border-left-color: #dc3545;
+  }
+  .dup-card-info {
+    border-left-color: #17a2b8;
+  }
+  .dup-card-title {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: #495057;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+  }
+  .dup-card-count {
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: #212529;
+  }
+  .dup-search-box {
+    min-width: 260px;
+  }
+  .dup-table-scroll {
+    max-height: 440px;
+    overflow-y: auto;
+  }
+  .dup-list-table {
+    width: 100%;
+    font-size: 0.84rem;
+  }
+  .dup-list-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+  .dup-record-item {
+    padding: 2px 0;
+    border-bottom: 1px dashed #e9ecef;
+  }
+  .dup-record-item:last-child {
+    border-bottom: none;
+  }
+  .dup-qtr-code {
+    background: #f1f3f5;
+    color: #212529;
+    padding: 1px 4px;
+    border-radius: 3px;
+    white-space: pre;
+  }
+  .dup-qtr-spaced {
+    background: #fff3cd;
+    border: 1px solid #ffe69c;
+  }
+  .dup-view-btn {
+    padding: 0.1rem 0.4rem;
+    font-size: 0.75rem;
+    line-height: 1.2;
+  }
   

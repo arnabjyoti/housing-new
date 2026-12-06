@@ -1,4 +1,4 @@
-const { sendMail, LocationController, SectorController, QuarterController, userController, homeController, applicationController, certificateController, quarterAllotmentController, encroachmentController, repairMaintainController, courtCasesController, sendOTP, satelliteImageController} = require('../controllers');
+const { sendMail, LocationController, SectorController, QuarterController, userController, homeController, applicationController, certificateController, quarterAllotmentController, encroachmentController, repairMaintainController, courtCasesController, sendOTP, satelliteImageController, activityLogController } = require('../controllers');
 const departmentController = require('../controllers/departmentController');
 
 const AuthController = require('../controllers').AuthController;
@@ -27,7 +27,7 @@ module.exports = (app) => {
 
 	//user
 	app.post('/api/createUser', userController.createUser);
-	
+
 	app.post('/api/uploadAnx', userController.upload_config.single('file'), userController.uploadAnx);
 
 	app.post('/api/uploadPan', userController.upload_config.single('file'), userController.uploadPan);
@@ -44,18 +44,18 @@ module.exports = (app) => {
 
 	app.post('/api/userDetails', userController.userDetails);
 
-	
+
 	//department
 	app.get('/api/department', departmentController.getDepartment);
 
 	app.post('/api/addDepartment', departmentController.addDepartment);
-	
+
 	app.post('/api/updateDept', departmentController.updateDept);
 
-	
+
 	//profile
 	app.post('/api/updateUserData', userController.updateUserData);
-	
+
 
 
 
@@ -107,6 +107,10 @@ module.exports = (app) => {
 	//quarter
 	app.get('/api/getQuarter', QuarterController.getQuarter);
 
+	app.get('/api/getQuarterDuplicates', QuarterController.getQuarterDuplicates);
+
+	app.post('/api/updateQuarterAadhaar', QuarterController.updateQuarterAadhaar);
+
 	// app.post('/api/addQuarter', QuarterController.addQuarter);
 
 	app.post('/api/addQuarter', QuarterController.upload_config.single('file'), QuarterController.addQuarter);
@@ -138,7 +142,7 @@ module.exports = (app) => {
 	//court cases
 
 	app.post('/api/createCourtCase', courtCasesController.createCourtCase);
-	
+
 	app.post('/api/updateCourtCase', courtCasesController.updateCourtCase);
 
 	app.post('/api/uploadCourtCase', courtCasesController.upload_config.single('file'), courtCasesController.uploadCourtCase);
@@ -179,19 +183,19 @@ module.exports = (app) => {
 
 	app.post('/api/updateQuarterAllotedPhoto', applicationController.upload_config.single('file'), applicationController.updateQuarterAllotedPhoto);
 
-	
+
 
 
 	//apply certificate
 	app.post('/api/addNocPermission', certificateController.upload_config.single('file'), certificateController.addNocPermission);
-	
+
 	app.post('/api/nocPromotionData', certificateController.nocPromotionData);
-	
+
 	app.get('/api/nocPromotionCount', certificateController.nocPromotionCount);
 
 	app.get('/api/noAccomodationCount', certificateController.noAccomodationCount);
 
-	
+
 
 
 	app.post('/api/addNoAccomodation', certificateController.upload_config.single('file'), certificateController.addNoAccomodation);
@@ -211,7 +215,7 @@ module.exports = (app) => {
 
 	//apply renewal
 	app.post('/api/quarterRenewalApply', quarterAllotmentController.quarterRenewalApply);
-	
+
 	app.post('/api/quarterApplyDetails', quarterAllotmentController.quarterApplyDetails);
 
 	app.post('/api/uploadOrderFile', quarterAllotmentController.upload_config.single('file'), quarterAllotmentController.uploadOrderFile);
@@ -243,7 +247,7 @@ module.exports = (app) => {
 	app.get('/api/renewalApprovedList', quarterAllotmentController.renewalApprovedList);
 
 	app.post('/api/updateQuarterForm', quarterAllotmentController.updateQuarterForm);
-	
+
 
 	// Encroachment
 	app.post('/api/addEncroachment', encroachmentController.addEncroachment);
@@ -280,7 +284,7 @@ module.exports = (app) => {
 	app.post('/api/uploadAllotment', repairMaintainController.upload_config.single('file'), repairMaintainController.uploadAllotment);
 
 	app.post('/api/uploadDoor', repairMaintainController.upload_config.single('file'), repairMaintainController.uploadDoor);
-	
+
 	app.post('/api/uploadWindow', repairMaintainController.upload_config.single('file'), repairMaintainController.uploadWindow);
 
 	app.post('/api/uploadWall', repairMaintainController.upload_config.single('file'), repairMaintainController.uploadWall);
@@ -293,4 +297,7 @@ module.exports = (app) => {
 
 	app.post('/api/uploadRoof', repairMaintainController.upload_config.single('file'), repairMaintainController.uploadRoof);
 
-	};
+	// Activity Logs (SuperAdmin only)
+	app.get('/api/activity-logs', authMiddleware.verifyToken, activityLogController.list);
+
+};

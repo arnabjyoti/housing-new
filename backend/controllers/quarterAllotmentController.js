@@ -2,6 +2,8 @@
 
 const departmentModel = require('../models').department;
 const quarterAllotmentModel = require('../models').quarterAllotment;
+const quarterModel = require('../models').quarter;
+const applicationModel = require('../models').application;
 const sectorModel = require('../models').sector;
 const locationModel = require('../models').location;
 const usersModel = require('../models').users;
@@ -14,6 +16,7 @@ const env = process.env.NODE_ENV || 'production';
 const config = require(path.join(__dirname, '/../config/config.json'))[env];
 
 const { createUploadConfig, createEntityDirectory } = require('../helpers/fileUploadHelper');
+const { normalizeQuarterIdentity, findQuarterDuplicate } = require('../helpers/quarterDuplicatesHelper');
 
 // ─── Multer config ────────────────────────────────────────────────────────────
 const upload_config = createUploadConfig({
@@ -217,7 +220,7 @@ module.exports = {
           {
             model: usersModel,
             required: false,
-            attributes: ['id', 'f_name', 'l_name', 'designation', 'civic_charge'],
+            attributes: ['id', 'f_name', 'l_name', 'designation', 'civic_charge', 'dob', 'aadhaar_number'],
             include: [{ model: departmentModel, required: false, attributes: ['dept_name'] }]
           },
           { model: sectorModel, required: false, attributes: ['sctr_name', 'id'] },
@@ -300,35 +303,89 @@ module.exports = {
   },
 
   // ── Update allotment (patch-style) ────────────────────────────────────────
-  updateQuarterAllotment(req, res) {
-    const requestData = req.body.requestObject || req.body || {};
-    const targetId = requestData.id || requestData.allotmentId;
-    if (!targetId) {
-      return res.status(400).send({ status: false, message: 'Allotment ID required' });
-    }
-    const newData = {};
-    if (requestData.qrtr_no !== undefined) newData.qrtr_no = requestData.qrtr_no;
-    if (requestData.qrtr_type !== undefined) newData.qrtr_type = requestData.qrtr_type;
-    if (requestData.sec_id !== undefined || requestData.sectorId !== undefined)
-      newData.sectorId = requestData.sec_id !== undefined ? requestData.sec_id : requestData.sectorId;
-    if (requestData.loc_id !== undefined || requestData.locationId !== undefined)
-      newData.locationId = requestData.loc_id !== undefined ? requestData.loc_id : requestData.locationId;
-    if (requestData.qrtr_longitude !== undefined) newData.qrtr_longitude = requestData.qrtr_longitude;
-    if (requestData.qrtr_letitude !== undefined) newData.qrtr_letitude = requestData.qrtr_letitude;
-    if (requestData.map_loc !== undefined) newData.map_loc = requestData.map_loc;
-    if (requestData.reference_no !== undefined) newData.reference_no = requestData.reference_no;
-    if (requestData.d_w !== undefined) newData.d_w = requestData.d_w;
-    if (requestData.e_w !== undefined) newData.e_w = requestData.e_w;
-    if (requestData.r_c !== undefined) newData.r_c = requestData.r_c;
-    if (requestData.s_q !== undefined) newData.s_q = requestData.s_q;
-    if (requestData.s_t !== undefined) newData.s_t = requestData.s_t;
-    if (requestData.qtr_extnd !== undefined) newData.qtr_extnd = requestData.qtr_extnd;
-    if (requestData.type_of_strc !== undefined) newData.type_of_strc = requestData.type_of_strc;
+  async updateQuarterAllotment(req, res) {
+    try {
+      const requestData = req.body.requestObject || req.body || {};
+      const targetId = requestData.id || requestData.allotmentId;
+      if (!targetId) {
+        return res.status(400).send({ status: false, message: 'Allotment ID required' });
+      }
 
-    return quarterAllotmentModel
-      .update(newData, { where: { id: targetId } })
-      .then(result => res.status(200).send({ status: true, message: 'Quarter allotment updated successfully', data: result }))
-      .catch(err => dbError(res, err));
+      const existingRow = await quarterAllotmentModel.findByPk(targetId, { raw: true });
+      if (!existingRow) {
+        return res.status(404).send({ status: false, message: 'Quarter allotment not found.' });
+      }
+
+      const nextLocId = requestData.loc_id !== undefined
+        ? requestData.loc_id
+        : (requestData.locationId !== undefined ? requestData.locationId : existingRow.locationId);
+      const nextSecId = requestData.sec_id !== undefined
+        ? requestData.sec_id
+        : (requestData.sectorId !== undefined ? requestData.sectorId : existingRow.sectorId);
+      const nextType = requestData.qrtr_type !== undefined ? requestData.qrtr_type : existingRow.qrtr_type;
+      const nextNo = requestData.qrtr_no !== undefined ? requestData.qrtr_no : existingRow.qrtr_no;
+
+      const quarterIdentity = normalizeQuarterIdentity({
+        loc_id: nextLocId,
+        sec_id: nextSecId,
+        qrtr_type: nextType,
+        qrtr_no: nextNo
+      });
+
+      const identityFieldProvided =
+        requestData.qrtr_no !== undefined ||
+        requestData.qrtr_type !== undefined ||
+        requestData.sec_id !== undefined ||
+        requestData.sectorId !== undefined ||
+        requestData.loc_id !== undefined ||
+        requestData.locationId !== undefined;
+
+      if (identityFieldProvided) {
+        const quarterDup = await findQuarterDuplicate(
+          {
+            quarter: quarterModel,
+            quarterAllotment: quarterAllotmentModel,
+            application: applicationModel
+          },
+          {
+            ...quarterIdentity,
+            excludeTable: 'data2',
+            excludeId: targetId
+          }
+        );
+
+        if (quarterDup.exists) {
+          return res.status(400).send({
+            status: false,
+            message: `Duplicate quarter: same Location, Sector, Quarter Type, and Quarter No already exists in ${quarterDup.sourceLabel} (#${quarterDup.record.id}).`
+          });
+        }
+      }
+
+      const newData = {};
+      if (requestData.qrtr_no !== undefined) newData.qrtr_no = quarterIdentity.qrtrNo;
+      if (requestData.qrtr_type !== undefined) newData.qrtr_type = quarterIdentity.qrtrType;
+      if (requestData.sec_id !== undefined || requestData.sectorId !== undefined)
+        newData.sectorId = quarterIdentity.secId;
+      if (requestData.loc_id !== undefined || requestData.locationId !== undefined)
+        newData.locationId = quarterIdentity.locId;
+      if (requestData.qrtr_longitude !== undefined) newData.qrtr_longitude = requestData.qrtr_longitude;
+      if (requestData.qrtr_letitude !== undefined) newData.qrtr_letitude = requestData.qrtr_letitude;
+      if (requestData.map_loc !== undefined) newData.map_loc = requestData.map_loc;
+      if (requestData.reference_no !== undefined) newData.reference_no = requestData.reference_no;
+      if (requestData.d_w !== undefined) newData.d_w = requestData.d_w;
+      if (requestData.e_w !== undefined) newData.e_w = requestData.e_w;
+      if (requestData.r_c !== undefined) newData.r_c = requestData.r_c;
+      if (requestData.s_q !== undefined) newData.s_q = requestData.s_q;
+      if (requestData.s_t !== undefined) newData.s_t = requestData.s_t;
+      if (requestData.qtr_extnd !== undefined) newData.qtr_extnd = requestData.qtr_extnd;
+      if (requestData.type_of_strc !== undefined) newData.type_of_strc = requestData.type_of_strc;
+
+      const result = await quarterAllotmentModel.update(newData, { where: { id: targetId } });
+      return res.status(200).send({ status: true, message: 'Quarter allotment updated successfully', data: result });
+    } catch (err) {
+      return dbError(res, err);
+    }
   },
 
   // ── Update quarter form fields ─────────────────────────────────────────────

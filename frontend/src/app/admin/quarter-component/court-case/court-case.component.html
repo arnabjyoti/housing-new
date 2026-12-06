@@ -33,9 +33,8 @@
                             <input class="form-control" (keyup)="FilterChange($event)" placeholder="Search here">
                         </div>
                         <div class="filter-item">
-                            <select class="form-control" (change)="FilterChangeLocation($event)"
-                                (change)="setLocationforFilter()" [(ngModel)]="filter.loc_id">
-                                <option label="Select Location"></option>
+                            <select class="form-control" (change)="FilterChangeLocation($event)" [(ngModel)]="filter.loc_id">
+                                <option value="">Select Location</option>
                                 <option *ngFor="let loc of locationData;" value="{{loc.id}}">
                                     {{loc.loc_name}}
                                 </option>
@@ -44,7 +43,7 @@
                         <div class="filter-item">
                             <select class="form-control" (change)="FilterChangeSector($event)"
                                 [(ngModel)]="filter.sec_id">
-                                <option label="Select Sector"></option>
+                                <option value="">Select Sector</option>
                                 <option *ngFor="let sctr of sectorData;" value="{{sctr.id}}">
                                     {{sctr.sctr_name}}
                                 </option>

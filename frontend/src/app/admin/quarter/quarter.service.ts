@@ -370,6 +370,54 @@ export class QuarterService {
       }
     );
   }
-  
+
+  verifyAadhaar(aadhaar: string, callback: any, quarterId?: any, userId?: any) {
+    const ENDPOINT = `${environment.BASE_URL}/api/verifyAadhaar`;
+    const body: any = {
+      requestObject: aadhaar,
+      aadhaar_number: aadhaar
+    };
+    if (quarterId) {
+      body.quarterId = quarterId;
+    }
+    if (userId) {
+      body.userId = userId;
+    }
+    this.http.post(ENDPOINT, body).subscribe(
+      (response) => {
+        return callback && callback(response);
+      },
+      (error) => {
+        return callback && callback(error?.error || error);
+      }
+    );
+  }
+
+  updateQuarterAadhaar(
+    payload: { table_from: string; id: number; userId?: number | null; aadhaar_number: string },
+    callback: any
+  ) {
+    const ENDPOINT = `${environment.BASE_URL}/api/updateQuarterAadhaar`;
+    this.http.post(ENDPOINT, payload).subscribe(
+      (response) => {
+        return callback && callback(response);
+      },
+      (error) => {
+        return callback && callback(error?.error || { status: false, message: 'Failed to save Aadhaar number.' });
+      }
+    );
+  }
+
+  getQuarterDuplicates(callback: any) {
+    const ENDPOINT = `${environment.BASE_URL}/api/getQuarterDuplicates`;
+    this.http.get(ENDPOINT).subscribe(
+      (response) => {
+        return callback && callback(response);
+      },
+      (error) => {
+        return callback && callback({ status: false, error });
+      }
+    );
+  }
 
 }

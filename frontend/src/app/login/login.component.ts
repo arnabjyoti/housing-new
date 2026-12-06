@@ -5,6 +5,18 @@ import { Router } from '@angular/router';
 import { AuthService } from '../auth/auth.service';
 
 
+export interface DownloadableDocument {
+  id: string;
+  title: string;
+  category: 'Forms' | 'Certificates' | 'Undertakings';
+  fileName: string;
+  filePath: string;
+  encodedUrl: string;
+  size: string;
+  description: string;
+  badgeClass: string;
+}
+
 @Component({
   selector: 'app-login',
   templateUrl: './login.component.html',
@@ -36,6 +48,282 @@ export class LoginComponent implements OnInit {
   mat1: any;
 
   selectedValue: 'mobile' | 'email' = 'email';
+
+  // Downloadable Documents & Mobile State
+  activeLeftTab: 'downloads' | 'announcements' = 'downloads';
+  activeDocCategory: string = 'All';
+  docSearchQuery: string = '';
+  mobileActiveView: 'login' | 'downloads' = 'login';
+  isBatchDownloading: boolean = false;
+
+  switchMobileView(view: 'login' | 'downloads') {
+    this.mobileActiveView = view;
+  }
+
+  downloadAllVisible() {
+    const docs = this.filteredDocuments;
+    if (docs.length === 0) {
+      this.toastr.warning('No documents match your current filter.', 'Empty Selection');
+      return;
+    }
+
+    this.isBatchDownloading = true;
+    this.toastr.info(`Starting batch download of ${docs.length} document(s)...`, 'Download in Progress', {
+      timeOut: 3500,
+      progressBar: true
+    });
+
+    docs.forEach((doc, idx) => {
+      setTimeout(() => {
+        const link = document.createElement('a');
+        link.href = doc.encodedUrl;
+        link.download = doc.fileName;
+        link.target = '_blank';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+
+        if (idx === docs.length - 1) {
+          this.isBatchDownloading = false;
+          this.toastr.success(`All ${docs.length} files dispatched for download!`, 'Batch Completed', {
+            timeOut: 4000
+          });
+        }
+      }, idx * 350);
+    });
+  }
+
+  shareDocument(doc: DownloadableDocument) {
+    const fullUrl = window.location.origin + '/' + doc.encodedUrl;
+    if (typeof navigator !== 'undefined' && (navigator as any).share) {
+      (navigator as any).share({
+        title: doc.title,
+        text: `Download ${doc.title} (${doc.category}) - Department of Housing & Urban Affairs`,
+        url: fullUrl
+      }).catch(() => {
+        this.copyToClipboard(fullUrl, doc.title);
+      });
+    } else {
+      this.copyToClipboard(fullUrl, doc.title);
+    }
+  }
+
+  private copyToClipboard(url: string, title: string) {
+    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      navigator.clipboard.writeText(url).then(() => {
+        this.toastr.success(`Link for "${title}" copied to clipboard!`, 'Link Copied');
+      }).catch(() => {
+        this.toastr.info(`Document link: ${url}`, 'Download Link');
+      });
+    } else {
+      this.toastr.info(`Document link: ${url}`, 'Download Link');
+    }
+  }
+
+  public downloadableFiles: DownloadableDocument[] = [
+    {
+      id: 'doc-1',
+      title: 'Quarter Allotment Application Form',
+      category: 'Forms',
+      fileName: 'QUARTER APPLY FORM.pdf',
+      filePath: 'assets/Downloadable files/QUARTER APPLY FORM.pdf',
+      encodedUrl: 'assets/Downloadable%20files/QUARTER%20APPLY%20FORM.pdf',
+      size: '348 KB',
+      description: 'Standard application form for requesting fresh government quarter allotment.',
+      badgeClass: 'badge-form'
+    },
+    {
+      id: 'doc-2',
+      title: 'Retention of Quarter Application Form',
+      category: 'Forms',
+      fileName: 'RETENTION OF QUARTER.pdf',
+      filePath: 'assets/Downloadable files/RETENTION OF QUARTER.pdf',
+      encodedUrl: 'assets/Downloadable%20files/RETENTION%20OF%20QUARTER.pdf',
+      size: '348 KB',
+      description: 'Prescribed application to retain government accommodation during transfer, leave or study.',
+      badgeClass: 'badge-form'
+    },
+    {
+      id: 'doc-3',
+      title: 'Full Transfer Application Form',
+      category: 'Forms',
+      fileName: 'FULL TRANSFER FORM.pdf',
+      filePath: 'assets/Downloadable files/FULL TRANSFER FORM.pdf',
+      encodedUrl: 'assets/Downloadable%20files/FULL%20TRANSFER%20FORM.pdf',
+      size: '347 KB',
+      description: 'Application format for transfer or mutual exchange of allotted quarter accommodation.',
+      badgeClass: 'badge-form'
+    },
+    {
+      id: 'doc-4',
+      title: 'Full Transfer Certificate',
+      category: 'Certificates',
+      fileName: 'FULL TRANSFER CERTIFICATE.pdf',
+      filePath: 'assets/Downloadable files/FULL TRANSFER CERTIFICATE.pdf',
+      encodedUrl: 'assets/Downloadable%20files/FULL%20TRANSFER%20CERTIFICATE.pdf',
+      size: '700 KB',
+      description: 'Departmental certificate confirming full transfer approval, clearance, and verification.',
+      badgeClass: 'badge-cert'
+    },
+    {
+      id: 'doc-5',
+      title: 'House Rent Allowance (HRA) Form',
+      category: 'Forms',
+      fileName: 'HRA FORM.pdf',
+      filePath: 'assets/Downloadable files/HRA FORM.pdf',
+      encodedUrl: 'assets/Downloadable%20files/HRA%20FORM.pdf',
+      size: '162 KB',
+      description: 'Application form for claiming House Rent Allowance in absence of government quarter.',
+      badgeClass: 'badge-form'
+    },
+    {
+      id: 'doc-6',
+      title: 'House Rent Allowance (HRA) Certificate',
+      category: 'Certificates',
+      fileName: 'HRA CERTFICATE.pdf',
+      filePath: 'assets/Downloadable files/HRA CERTFICATE.pdf',
+      encodedUrl: 'assets/Downloadable%20files/HRA%20CERTFICATE.pdf',
+      size: '422 KB',
+      description: 'Official certificate verifying non-availability / surrender of quarter for HRA claims.',
+      badgeClass: 'badge-cert'
+    },
+    {
+      id: 'doc-7',
+      title: 'No Dues / Clearance Certificate',
+      category: 'Certificates',
+      fileName: 'NO DUES CERTIFCATE.pdf',
+      filePath: 'assets/Downloadable files/NO DUES CERTIFCATE.pdf',
+      encodedUrl: 'assets/Downloadable%20files/NO%20DUES%20CERTIFCATE.pdf',
+      size: '375 KB',
+      description: 'Clearance certificate verifying no pending rent, electricity, water, or municipal dues.',
+      badgeClass: 'badge-cert'
+    },
+    {
+      id: 'doc-8',
+      title: 'Certificate for Department Excluded from General Pool Accommodation',
+      category: 'Certificates',
+      fileName: 'CERTIFICATE FOR DEPARTMENT EXCLUDED FROM GENERAL POOL ACCOMMODATION.pdf',
+      filePath: 'assets/Downloadable files/CERTIFICATE FOR DEPARTMENT EXCLUDED FROM GENERAL POOL ACCOMMODATION.pdf',
+      encodedUrl: 'assets/Downloadable%20files/CERTIFICATE%20FOR%20DEPARTMENT%20EXCLUDED%20FROM%20GENERAL%20POOL%20ACCOMMODATION.pdf',
+      size: '561 KB',
+      description: 'Parent department verification certifying employee designation, basic pay, and permanent post.',
+      badgeClass: 'badge-cert'
+    },
+    {
+      id: 'doc-9',
+      title: 'Post Retirement Accommodation Form',
+      category: 'Forms',
+      fileName: 'POST RETIREMENT FORM.pdf',
+      filePath: 'assets/Downloadable files/POST RETIREMENT FORM.pdf',
+      encodedUrl: 'assets/Downloadable%20files/POST%20RETIREMENT%20FORM.pdf',
+      size: '278 KB',
+      description: 'Application form for quarter clearance or permitted transition period following superannuation.',
+      badgeClass: 'badge-form'
+    },
+    {
+      id: 'doc-10',
+      title: 'MACP, Promotion & Retirement Form',
+      category: 'Forms',
+      fileName: 'MACP, PROMOTION & RETIREMENT.pdf',
+      filePath: 'assets/Downloadable files/MACP, PROMOTION & RETIREMENT.pdf',
+      encodedUrl: 'assets/Downloadable%20files/MACP,%20PROMOTION%20&%20RETIREMENT.pdf',
+      size: '167 KB',
+      description: 'Form to update grade pay, quarter entitlement scale, or status change after MACP/promotion.',
+      badgeClass: 'badge-form'
+    },
+    {
+      id: 'doc-11',
+      title: 'MACP, Promotion & Retirement Certificate',
+      category: 'Certificates',
+      fileName: 'MACP, PROMOTION & RETIREMENT CERTIFICATE.pdf',
+      filePath: 'assets/Downloadable files/MACP, PROMOTION & RETIREMENT CERTIFICATE.pdf',
+      encodedUrl: 'assets/Downloadable%20files/MACP,%20PROMOTION%20&%20RETIREMENT%20CERTIFICATE.pdf',
+      size: '560 KB',
+      description: 'Official department certificate confirming promotion orders, MACP date, and pay scale elevation.',
+      badgeClass: 'badge-cert'
+    },
+    {
+      id: 'doc-12',
+      title: 'Undertaking for Quarter Allotment',
+      category: 'Undertakings',
+      fileName: 'UNDERTAKING FOR QUARTER.pdf',
+      filePath: 'assets/Downloadable files/UNDERTAKING FOR QUARTER.pdf',
+      encodedUrl: 'assets/Downloadable%20files/UNDERTAKING%20FOR%20QUARTER.pdf',
+      size: '184 KB',
+      description: 'Formal undertaking by employee agreeing to quarter maintenance, timely deductions, and rules.',
+      badgeClass: 'badge-undertaking'
+    },
+    {
+      id: 'doc-13',
+      title: 'Undertaking for Non-Allotment (Without Quarter)',
+      category: 'Undertakings',
+      fileName: 'UNDERTAKING FOR WITHOUT QUARTER.pdf',
+      filePath: 'assets/Downloadable files/UNDERTAKING FOR WITHOUT QUARTER.pdf',
+      encodedUrl: 'assets/Downloadable%20files/UNDERTAKING%20FOR%20WITHOUT%20QUARTER.pdf',
+      size: '225 KB',
+      description: 'Self-declaration declaring that no government quarter is currently allotted or occupied.',
+      badgeClass: 'badge-undertaking'
+    },
+    {
+      id: 'doc-14',
+      title: 'Undertaking for Deceased Employee Quarter',
+      category: 'Undertakings',
+      fileName: 'UNDERTAKING FOR DECEASED PERSON.pdf',
+      filePath: 'assets/Downloadable files/UNDERTAKING FOR DECEASED PERSON.pdf',
+      encodedUrl: 'assets/Downloadable%20files/UNDERTAKING%20FOR%20DECEASED%20PERSON.pdf',
+      size: '233 KB',
+      description: 'Declaration & undertaking submitted by family members / legal heirs of a deceased allottee.',
+      badgeClass: 'badge-undertaking'
+    }
+  ];
+
+  get filteredDocuments(): DownloadableDocument[] {
+    return this.downloadableFiles.filter(doc => {
+      const matchesCategory = this.activeDocCategory === 'All' || doc.category === this.activeDocCategory;
+      const query = (this.docSearchQuery || '').trim().toLowerCase();
+      if (!query) return matchesCategory;
+      const matchesQuery = doc.title.toLowerCase().includes(query) ||
+        doc.fileName.toLowerCase().includes(query) ||
+        doc.description.toLowerCase().includes(query) ||
+        doc.category.toLowerCase().includes(query);
+      return matchesCategory && matchesQuery;
+    });
+  }
+
+  get docCounts() {
+    return {
+      all: this.downloadableFiles.length,
+      forms: this.downloadableFiles.filter(d => d.category === 'Forms').length,
+      certificates: this.downloadableFiles.filter(d => d.category === 'Certificates').length,
+      undertakings: this.downloadableFiles.filter(d => d.category === 'Undertakings').length,
+    };
+  }
+
+  setCategory(cat: string) {
+    this.activeDocCategory = cat;
+  }
+
+  clearSearch() {
+    this.docSearchQuery = '';
+  }
+
+  downloadDocument(doc: DownloadableDocument, event?: Event) {
+    if (event) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+    const link = document.createElement('a');
+    link.href = doc.encodedUrl;
+    link.download = doc.fileName;
+    link.target = '_blank';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    this.toastr.success(`Downloading ${doc.title}...`, 'Download Started', {
+      timeOut: 3000,
+      progressBar: true
+    });
+  }
 
   constructor(
     private LoginService: LoginService,

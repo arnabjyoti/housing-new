@@ -11,6 +11,7 @@ import { NgxSpinnerService } from 'ngx-spinner';
 import { ToastrService } from 'ngx-toastr';
 import { environment } from 'src/environments/environment';
 import { CommonModule } from '@angular/common';
+import { validateDobValue } from 'src/app/services/quarter-validation';
 
 @Component({
   selector: 'app-quarter-request-action',
@@ -39,6 +40,7 @@ export class QuarterRequestActionComponent implements OnInit{
     f_name: '',
     l_name: '',
     gender: '',
+    dob: '',
     email: '',
     phone_no: '',
     designation: '',
@@ -142,6 +144,7 @@ export class QuarterRequestActionComponent implements OnInit{
           this.data.f_name = callback["user.f_name"],
           this.data.l_name = callback["user.l_name"],
           this.data.gender = callback["user.gender"],
+          this.data.dob = callback["user.dob"] || '',
           this.data.email = callback["user.email"],
           this.data.phone_no = callback["user.phone_no"],
           this.data.designation = callback["user.designation"],
@@ -353,6 +356,12 @@ validateUpdateInputs = () => {
     });
     return false;
   }
+
+  const dobCheck = validateDobValue(this.data.dob, true, this.toastr);
+  if (!dobCheck.valid) {
+    return false;
+  }
+  this.data.dob = dobCheck.trimmedDob;
   if(this.data.designation==='' || this.data.designation===null || this.data.designation===undefined){
     this.toastr.warning('Please type designation','Warning',{
       disableTimeOut:false

@@ -34,6 +34,7 @@ import { RepairMaintenanceRequestComponent } from './admin/repair-maintenance-re
 import { QuarterDeleteRequestComponent } from './admin/quarter-delete-request/quarter-delete-request.component';
 import { EncroachmentDeleteRequestComponent } from './admin/encroachment-delete-request/encroachment-delete-request.component';
 import { SatelliteImagesComponent } from './admin/satellite-images/satellite-images.component';
+import { ActivityLogsComponent } from './admin/activity-logs/activity-logs.component';
 
 const routes: Routes = [
   {
@@ -90,6 +91,11 @@ const routes: Routes = [
   {
     path: "encroachment-delete-requests",
     component: EncroachmentDeleteRequestComponent,
+    canActivate: [AuthGuard]
+  },
+  {
+    path: "activity-logs",
+    component: ActivityLogsComponent,
     canActivate: [AuthGuard]
   },
   {

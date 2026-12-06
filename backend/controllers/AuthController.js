@@ -6,6 +6,7 @@ const bcrypt = require("bcrypt");
 const Sequelize = require("sequelize");
 var request = require('request');
 const { generateToken, FIFTEEN_DAYS_IN_SECONDS } = require('../middleware/authMiddleware');
+const { normalizeAadhaar, isValidAadhaar, findAadhaarDuplicate } = require('../helpers/aadhaarHelper');
 
 module.exports = {
   //Start: Method to authenticate a user
@@ -197,43 +198,45 @@ verifyPhone(req, res) {
     });
 },
 
-  verifyAadhaar(req, res) {
-    const rawVal = req.body.requestObject || req.body.aadhaar_number;
-    const aadhaarNo = rawVal ? String(rawVal).trim() : '';
+  async verifyAadhaar(req, res) {
+    try {
+      const reqObj = req.body && typeof req.body.requestObject === 'object' && req.body.requestObject !== null
+        ? req.body.requestObject
+        : null;
+      const rawVal = reqObj ? reqObj.aadhaar_number : (req.body.requestObject || req.body.aadhaar_number);
+      const aadhaarNo = normalizeAadhaar(rawVal);
 
-    if (!aadhaarNo) {
-      return res.status(400).send({ status: false, message: 'Aadhaar number is required' });
-    }
+      if (!aadhaarNo) {
+        return res.status(400).send({ status: false, message: 'Aadhaar number is required' });
+      }
+      if (!isValidAadhaar(aadhaarNo)) {
+        return res.status(400).send({ status: false, message: 'Aadhaar number must be exactly 12 digits.' });
+      }
 
-    const excludeUserId = req.body.userId || (req.body.requestObject && req.body.requestObject.userId) || null;
-    const whereCondition = { aadhaar_number: aadhaarNo };
-    if (excludeUserId) {
-      whereCondition.id = { [Sequelize.Op.ne]: excludeUserId };
-    }
+      const excludeUserId = req.body.userId || (reqObj && reqObj.userId) || null;
+      const excludeQuarterId = req.body.quarterId || (reqObj && reqObj.quarterId) || null;
 
-    return usersModel
-      .findOne({
-        where: whereCondition,
-        attributes: ['id', 'email', 'phone_no', 'aadhaar_number']
-      })
-      .then(user => {
-        if (!user) {
-          return res.status(200).send({ status: true, message: 'notExist' });
-        } else {
-          return res.status(200).send({
-            status: false,
-            message: 'exist',
-            data: {
-              email: user.email,
-              phone_no: user.phone_no
-            }
-          });
-        }
-      })
-      .catch(error => {
-        console.error('[AuthController.verifyAadhaar] error:', error);
-        return res.status(500).send({ status: false, message: error.message || error });
+      const { exists, existingUser, existingQuarter } = await findAadhaarDuplicate(aadhaarNo, {
+        excludeUserId,
+        excludeQuarterId
       });
+
+      if (!exists) {
+        return res.status(200).send({ status: true, message: 'notExist' });
+      }
+
+      return res.status(200).send({
+        status: false,
+        message: 'exist',
+        source: existingUser ? 'user' : 'quarter',
+        data: existingUser
+          ? { email: existingUser.email, phone_no: existingUser.phone_no }
+          : { allottee_name: existingQuarter.allottee_name, qrtr_no: existingQuarter.qrtr_no }
+      });
+    } catch (error) {
+      console.error('[AuthController.verifyAadhaar] error:', error);
+      return res.status(500).send({ status: false, message: error.message || error });
+    }
   }
     
 };

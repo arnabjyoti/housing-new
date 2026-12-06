@@ -93,7 +93,10 @@ export class QuarterRequestComponent implements OnInit {
       const temp: any[] = [];
       const allowedStatuses = ['Apply', 'Approved', 'Rejected', 'Verified'];
 
-      callback.forEach((item: any) => {
+      (Array.isArray(callback) ? callback : []).forEach((item: any) => {
+        if (String(item?.is_deleted ?? '').trim().toLowerCase() === 'yes') {
+          return;
+        }
         const isAllotted = item.status === 'Allotted';
         if ((this.showAllotted && isAllotted) || (!this.showAllotted && allowedStatuses.includes(item.status))) {
           temp.push({

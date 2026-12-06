@@ -286,7 +286,7 @@ public allotment_order: any;
   // Allotment order image select
 
   onFileSelectedAllotment(event: any) {
-    if (event.target.files.length > 0 && event.target.files[0].size < 2000000) {
+    if (event.target.files.length > 0 && event.target.files[0].size <= 2 * 1024 * 1024) {
       this.uploadImageObject.allotment = event.target.files[0];
       const file = event.target.files[0];
       const fileName = file.name;
@@ -398,7 +398,7 @@ public allotment_order: any;
   // Door order image select
 
   onFileSelectedDoor(event: any) {
-    if (event.target.files.length > 0 && event.target.files[0].size < 2000000) {
+    if (event.target.files.length > 0 && event.target.files[0].size <= 2 * 1024 * 1024) {
       this.uploadImageObject.door = event.target.files[0];
       const file = event.target.files[0];
       const fileName = file.name;
@@ -461,7 +461,7 @@ public allotment_order: any;
   // Windows order image select
 
   onFileSelectedWindows (event: any) {
-    if (event.target.files.length > 0 && event.target.files[0].size < 2000000) {
+    if (event.target.files.length > 0 && event.target.files[0].size <= 2 * 1024 * 1024) {
       this.uploadImageObject.windows = event.target.files[0];
       const file = event.target.files[0];
       const fileName = file.name;
@@ -526,7 +526,7 @@ public allotment_order: any;
   // Walls  order image select
 
   onFileSelectedWalls (event: any) {
-    if (event.target.files.length > 0 && event.target.files[0].size < 2000000) {
+    if (event.target.files.length > 0 && event.target.files[0].size <= 2 * 1024 * 1024) {
       this.uploadImageObject.walls = event.target.files[0];
       const file = event.target.files[0];
       const fileName = file.name;
@@ -592,7 +592,7 @@ public allotment_order: any;
   // Ceiling   order image select
 
   onFileSelectedCeiling (event: any) {
-    if (event.target.files.length > 0 && event.target.files[0].size < 2000000) {
+    if (event.target.files.length > 0 && event.target.files[0].size <= 2 * 1024 * 1024) {
       this.uploadImageObject.ceiling = event.target.files[0];
       const file = event.target.files[0];
       const fileName = file.name;
@@ -658,7 +658,7 @@ public allotment_order: any;
   // Wiring order image select
 
   onFileSelectedWiring (event: any) {
-    if (event.target.files.length > 0 && event.target.files[0].size < 2000000) {
+    if (event.target.files.length > 0 && event.target.files[0].size <= 2 * 1024 * 1024) {
       this.uploadImageObject.wiring = event.target.files[0];
       const file = event.target.files[0];
       const fileName = file.name;
@@ -723,7 +723,7 @@ public allotment_order: any;
   // Tank order image select
 
   onFileSelectedTank (event: any) {
-    if (event.target.files.length > 0 && event.target.files[0].size < 2000000) {
+    if (event.target.files.length > 0 && event.target.files[0].size <= 2 * 1024 * 1024) {
       this.uploadImageObject.tank = event.target.files[0];
       const file = event.target.files[0];
       const fileName = file.name;
@@ -789,7 +789,7 @@ public allotment_order: any;
   // roof order image select
 
   onFileSelectedRoof (event: any) {
-    if (event.target.files.length > 0 && event.target.files[0].size < 2000000) {
+    if (event.target.files.length > 0 && event.target.files[0].size <= 2 * 1024 * 1024) {
       this.uploadImageObject.roof = event.target.files[0];
       const file = event.target.files[0];
       const fileName = file.name;

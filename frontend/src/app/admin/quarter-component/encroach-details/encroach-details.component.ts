@@ -16,6 +16,7 @@ import { NgxSpinnerModule, NgxSpinnerService } from 'ngx-spinner';
 import * as pdfMake from 'pdfmake/build/pdfmake';
 import * as pdfFonts from 'pdfmake/build/vfs_fonts';
 import { environment } from 'src/environments/environment';
+import { updateMatTableData } from 'src/app/services/table-filter';
 import { EncroachDetailsService } from './encroach-details.service';
 
 (pdfMake as any).vfs = (pdfFonts as any).vfs;
@@ -167,7 +168,12 @@ export class EncroachDetailsComponent implements OnInit {
 
   public FilterChange(event: Event): void {
     const value = (event.target as HTMLInputElement).value;
-    this.dataSource.filter = value.trim().toLowerCase();
+    if (this.dataSource) {
+      this.dataSource.filter = value.trim().toLowerCase();
+      if (this.dataSource.paginator) {
+        this.dataSource.paginator.firstPage();
+      }
+    }
   }
 
   public applyFilters(): void {
@@ -185,18 +191,20 @@ export class EncroachDetailsComponent implements OnInit {
 
       return matchLoc && matchSec && matchType && matchEncType;
     });
-    this.dataSource.data = filtered;
+    this.dataSource = updateMatTableData(this.dataSource, filtered, this.paginator, this.sort);
   }
 
   public onLocationFilterChange(event: any): void {
+    this.filter.sec_id = '';
+    this.filter.type = '';
     this.applyFilters();
-    if (this.filter.loc_id) {
-      this.encroachService.getSectorData(this.filter.loc_id, (res: any) => {
-        this.sectorData = res || [];
-        this.filter.sec_id = '';
-        this.filter.type = '';
-      });
+    if (!this.filter.loc_id) {
+      this.sectorData = [];
+      return;
     }
+    this.encroachService.getSectorData(this.filter.loc_id, (res: any) => {
+      this.sectorData = res || [];
+    });
   }
 
   public FilterChangeSector(event: any): void {
@@ -214,7 +222,8 @@ export class EncroachDetailsComponent implements OnInit {
 
   public resetFilter(): void {
     this.filter = { loc_id: '', sec_id: '', type: '', encroached_type: 'ALL' };
-    this.dataSource.data = this.apiResponse;
+    this.sectorData = [];
+    this.dataSource = updateMatTableData(this.dataSource, this.apiResponse, this.paginator, this.sort);
   }
 
   // --- Dependent Dropdown Cascades ---

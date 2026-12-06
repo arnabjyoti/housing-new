@@ -7,6 +7,11 @@ module.exports = (sequelize, type) => {
             autoIncrement: true,
         },
         allottee_name: type.STRING,
+        aadhaar_number: {
+            type: type.STRING(20),
+            allowNull: true,
+        },
+        dob: { type: 'DATE', allowNull: true },
         designation: type.STRING,
         gMapLink: type.STRING,
         allotment_order: type.STRING,

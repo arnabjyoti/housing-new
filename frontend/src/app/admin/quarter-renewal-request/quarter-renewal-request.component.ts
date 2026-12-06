@@ -8,6 +8,7 @@ import { MatPaginatorModule, MatPaginator } from '@angular/material/paginator';
 import { MatSort } from '@angular/material/sort';
 import { MatTableModule, MatTableDataSource } from '@angular/material/table';
 import { environment } from 'src/environments/environment';
+import { validateDobValue, validateQuarterFields } from 'src/app/services/quarter-validation';
 import { ActivatedRoute, RouterModule } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { ToastrService } from 'ngx-toastr';
@@ -46,6 +47,7 @@ export class QuarterRenewalRequestComponent implements OnInit{
     f_name: '',
     l_name: '',
     gender: '',
+    dob: '',
     email: '',
     phone_no: '',
     designation: '',
@@ -222,6 +224,7 @@ export class QuarterRenewalRequestComponent implements OnInit{
       this.data.f_name = callback["user.f_name"];
       this.data.l_name = callback["user.l_name"];
       this.data.gender = callback["user.gender"];
+      this.data.dob = callback["user.dob"] || '';
       this.data.email = callback["user.email"];
       this.data.phone_no = callback["user.phone_no"];
       this.data.designation = callback["user.designation"];
@@ -307,6 +310,22 @@ FilterChange(data:Event){
 
 
 accept(){
+  const quarterValidation = validateQuarterFields(
+    {
+      loc_id: this.data.loc_id,
+      sec_id: this.data.sctr_id,
+      qrtr_type: this.data.qrtr_type,
+      qrtr_no: this.data.qrtr_no,
+      sectors: this.sectorData
+    },
+    this.toastr
+  );
+  if (!quarterValidation.valid) {
+    this.isSaving = false;
+    return;
+  }
+  this.data.qrtr_no = quarterValidation.trimmedQuarterNo;
+
   this.inputData.status = 'Approved';
   this.inputData.rqstId = this.rqstId;
   this.inputData.map_loc = this.map_loc;
@@ -397,6 +416,11 @@ validateUpdateInputs = () => {
     });
     return false;
   }
+  const dobCheck = validateDobValue(this.data.dob, true, this.toastr);
+  if (!dobCheck.valid) {
+    return false;
+  }
+  this.data.dob = dobCheck.trimmedDob;
   if(this.data.designation==='' || this.data.designation===null || this.data.designation===undefined){
     this.toastr.warning('Please type designation','Warning',{
       disableTimeOut:false
@@ -528,30 +552,20 @@ clearFieldExtnd(){
 
 validateQuarterInputs = () =>{
   console.log("Saving project before validate",this.data);
-  // if(this.data.loc_id==='' || this.data.loc_id===null || this.data.loc_id===undefined){
-  //   this.toastr.warning('Please select Location','Warning',{
-  //     disableTimeOut:false
-  //   });
-  //   return false;
-  // }
-  // if(this.data.sec_id==='' || this.data.sec_id===null || this.data.sec_id===undefined){
-  //   this.toastr.warning('Please select Sector','Warning',{
-  //     disableTimeOut:false
-  //   });
-  //   return false;
-  // }
-  if(this.data.qrtr_type==='' || this.data.qrtr_type===null || this.data.qrtr_type===undefined){
-    this.toastr.warning('Please select quarter type','Warning',{
-      disableTimeOut:false
-    });
+  const quarterValidation = validateQuarterFields(
+    {
+      loc_id: this.data.loc_id,
+      sec_id: this.data.sctr_id,
+      qrtr_type: this.data.qrtr_type,
+      qrtr_no: this.data.qrtr_no,
+      sectors: this.sectorData
+    },
+    this.toastr
+  );
+  if (!quarterValidation.valid) {
     return false;
   }
-  if(this.data.qrtr_no==='' || this.data.qrtr_no===null || this.data.qrtr_no===undefined){
-    this.toastr.warning('Please type quarter number','Warning',{
-      disableTimeOut:false
-    });
-    return false;
-  }
+  this.data.qrtr_no = quarterValidation.trimmedQuarterNo;
   if(this.data.qrtr_letitude==='' || this.data.qrtr_letitude===null || this.data.qrtr_letitude===undefined){
     this.toastr.warning('Please type quarter latitude','Warning',{
       disableTimeOut:false

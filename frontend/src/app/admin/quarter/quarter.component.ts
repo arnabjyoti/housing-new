@@ -8,6 +8,24 @@ import { MatSort, MatSortModule } from '@angular/material/sort';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { QuarterService } from './quarter.service';
 import { environment } from 'src/environments/environment';
+import { isBlankValue, trimString, validateDobValue, validateQuarterFields } from 'src/app/services/quarter-validation';
+import {
+  AadhaarDuplicateGroup,
+  AadhaarDuplicateScopeFilter,
+  createEmptyQuarterDuplicateReport,
+  filterAadhaarDuplicateGroups,
+  filterMissingAadhaarItems,
+  filterQuarterDuplicateGroups,
+  findLocalQuarterDuplicate,
+  formatQuarterSourceLabel,
+  MissingAadhaarItem,
+  MissingAadhaarSourceFilter,
+  QuarterDuplicateFilterMode,
+  QuarterDuplicateGroup,
+  QuarterDuplicateRecord,
+  QuarterDuplicateReport
+} from 'src/app/services/quarter-duplicates';
+import { updateMatTableData } from 'src/app/services/table-filter';
 import { CommonModule } from '@angular/common';
 import { ToastrService } from 'ngx-toastr';
 import * as _ from 'lodash'
@@ -50,6 +68,8 @@ export class QuarterComponent implements OnInit {
   public selectedQuarter = {
     id: "",
     allottee_name: '',
+    aadhaar_number: '',
+    dob: '',
     designation: '',
     dept_name: '',
     department_id: '',
@@ -75,6 +95,8 @@ export class QuarterComponent implements OnInit {
 
   public qtr: any = {
     allottee_name: '',
+    aadhaar_number: '',
+    dob: '',
     designation: '',
     department_id: '',
     gMapLink: '',
@@ -85,6 +107,38 @@ export class QuarterComponent implements OnInit {
     qrtr_longitude: '',
     qrtr_letitude: '',
   }
+
+  public aadhaarError: string = '';
+  public isAadhaarExist: boolean = false;
+  public editAadhaarError: string = '';
+  public isEditAadhaarExist: boolean = false;
+  public duplicateQuarterError: string = '';
+  public isDuplicateQuarterExist: boolean = false;
+  public editDuplicateQuarterError: string = '';
+  public isEditDuplicateQuarterExist: boolean = false;
+
+  public duplicateReport: QuarterDuplicateReport = createEmptyQuarterDuplicateReport();
+  public isDuplicatesLoading: boolean = false;
+  public duplicateLoadError: string = '';
+  public showDuplicatesPanel: boolean = false;
+  public activeDuplicateTab: 'quarter' | 'aadhaar' | 'missing_aadhaar' = 'quarter';
+  public quarterDuplicateFilterMode: QuarterDuplicateFilterMode = 'all';
+  public quarterDuplicateSearch: string = '';
+  public aadhaarDuplicateScopeFilter: AadhaarDuplicateScopeFilter = 'all';
+  public aadhaarDuplicateSearch: string = '';
+  public missingAadhaarSourceFilter: MissingAadhaarSourceFilter = 'all';
+  public missingAadhaarLocationFilter: string = '';
+  public missingAadhaarSearch: string = '';
+  public filteredQuarterDuplicateGroups: QuarterDuplicateGroup[] = [];
+  public filteredAadhaarDuplicateGroups: AadhaarDuplicateGroup[] = [];
+  public filteredMissingAadhaarItems: MissingAadhaarItem[] = [];
+  public missingAadhaarPageIndex: number = 0;
+  public missingAadhaarPageSize: number = 25;
+  public missingAadhaarInputs: Record<string, string> = {};
+  public missingAadhaarErrors: Record<string, string> = {};
+  public missingAadhaarDuplicateFlags: Record<string, boolean> = {};
+  public missingAadhaarSaving: Record<string, boolean> = {};
+
   public data1: any[] = [];
 
   public data2: any[] = [];
@@ -226,6 +280,10 @@ if (!this.selectedQuarter?.sec_id) {
 closeUpdateModal(){
   this.isEditing = false;
   this.originalQuarter = null; // clear backup
+  this.editAadhaarError = '';
+  this.isEditAadhaarExist = false;
+  this.editDuplicateQuarterError = '';
+  this.isEditDuplicateQuarterExist = false;
   // this.loadData();
 }
 
@@ -253,6 +311,10 @@ spiner() {
   }
 
   this.isEditing = !this.isEditing;
+  this.editAadhaarError = '';
+  this.isEditAadhaarExist = false;
+  this.editDuplicateQuarterError = '';
+  this.isEditDuplicateQuarterExist = false;
 
   // Refresh the sectors list (we need the options to show)
   this.filterSectors();
@@ -264,6 +326,7 @@ spiner() {
   loadData() {
   this.isLodaing = true;
   this.spiner();
+  this.loadDuplicateReport();
 
   // Step 1: Fetch Quarter data
   this.QuarterService.getQuarter({}, (quarterData: any) => {
@@ -276,6 +339,8 @@ spiner() {
       qrtr_type: item.qrtr_type,
       qrtr_no: item.qrtr_no,
       allottee_name: item.allottee_name,
+      aadhaar_number: item.aadhaar_number || '',
+      dob: item.dob || '',
       designation: item.designation,
       dept_name: item["department.dept_name"],
       department_id: item["department.id"],
@@ -305,6 +370,8 @@ spiner() {
         qrtr_type: item.qrtr_type,
         qrtr_no: item.qrtr_no,
         allottee_name: item["user.f_name"] + " " + item["user.l_name"],
+        aadhaar_number: item["user.aadhaar_number"] || '',
+        dob: item["user.dob"] || '',
         designation: item["user.designation"],
         dept_name: item["user.department.dept_name"],
         department_id: item["user.department.id"],
@@ -326,6 +393,8 @@ spiner() {
           qrtr_type: item.qrtr_type,
           qrtr_no: item.qrtr_no,
           allottee_name: item["user.f_name"] + " " + item["user.l_name"],
+          aadhaar_number: item["user.aadhaar_number"] || '',
+          dob: item["user.dob"] || '',
           designation: item["user.designation"],
           dept_name: item["user.department.dept_name"],
           department_id: item["user.department.id"],
@@ -363,11 +432,216 @@ mergeTables() {
 
     // Step 3: Assign to datasource
     this.apiResponse = this.mergedData;
-    this.dataSource = new MatTableDataSource(this.mergedData);
-    this.dataSource.paginator = this.paginator;
-    this.dataSource.sort = this.sort;
+    this.dataSource = updateMatTableData(this.dataSource, this.mergedData, this.paginator, this.sort);
   }
 }
+
+  loadDuplicateReport(): void {
+    this.isDuplicatesLoading = true;
+    this.duplicateLoadError = '';
+    this.QuarterService.getQuarterDuplicates((res: any) => {
+      this.isDuplicatesLoading = false;
+      if (!res || res.status === false) {
+        this.duplicateLoadError = 'Unable to load duplicate summary.';
+        return;
+      }
+      const empty = createEmptyQuarterDuplicateReport();
+      this.duplicateReport = {
+        aadhaar: { ...empty.aadhaar, ...(res.aadhaar || {}) },
+        quarter: { ...empty.quarter, ...(res.quarter || {}) },
+        missingAadhaar: { ...empty.missingAadhaar, ...(res.missingAadhaar || {}) }
+      };
+      this.applyDuplicateListFilters();
+    });
+  }
+
+  toggleDuplicatePanel(tab: 'quarter' | 'aadhaar' | 'missing_aadhaar'): void {
+    if (this.showDuplicatesPanel && this.activeDuplicateTab === tab) {
+      this.showDuplicatesPanel = false;
+      return;
+    }
+    this.activeDuplicateTab = tab;
+    this.showDuplicatesPanel = true;
+    this.applyDuplicateListFilters();
+  }
+
+  switchDuplicateTab(tab: 'quarter' | 'aadhaar' | 'missing_aadhaar'): void {
+    this.activeDuplicateTab = tab;
+    this.applyDuplicateListFilters();
+  }
+
+  setQuarterDuplicateMode(mode: QuarterDuplicateFilterMode): void {
+    this.quarterDuplicateFilterMode = mode;
+    this.applyDuplicateListFilters();
+  }
+
+  onMissingAadhaarFilterChange(): void {
+    this.missingAadhaarPageIndex = 0;
+    this.applyDuplicateListFilters();
+  }
+
+  applyDuplicateListFilters(): void {
+    this.filteredQuarterDuplicateGroups = filterQuarterDuplicateGroups(
+      this.duplicateReport.quarter.groups,
+      this.quarterDuplicateFilterMode,
+      this.quarterDuplicateSearch
+    );
+    this.filteredAadhaarDuplicateGroups = filterAadhaarDuplicateGroups(
+      this.duplicateReport.aadhaar.groups,
+      this.aadhaarDuplicateScopeFilter,
+      this.aadhaarDuplicateSearch
+    );
+    this.filteredMissingAadhaarItems = filterMissingAadhaarItems(
+      this.duplicateReport.missingAadhaar.items,
+      this.missingAadhaarSourceFilter,
+      this.missingAadhaarLocationFilter,
+      this.missingAadhaarSearch
+    );
+    const maxPage = Math.max(0, this.missingAadhaarTotalPages - 1);
+    if (this.missingAadhaarPageIndex > maxPage) {
+      this.missingAadhaarPageIndex = maxPage;
+    }
+  }
+
+  get missingAadhaarTotalPages(): number {
+    const total = this.filteredMissingAadhaarItems.length;
+    return Math.max(1, Math.ceil(total / this.missingAadhaarPageSize));
+  }
+
+  get pagedMissingAadhaarItems(): MissingAadhaarItem[] {
+    const start = this.missingAadhaarPageIndex * this.missingAadhaarPageSize;
+    return this.filteredMissingAadhaarItems.slice(start, start + this.missingAadhaarPageSize);
+  }
+
+  setMissingAadhaarPage(pageIndex: number): void {
+    const clamped = Math.max(0, Math.min(pageIndex, this.missingAadhaarTotalPages - 1));
+    this.missingAadhaarPageIndex = clamped;
+  }
+
+  getMissingRowKey(item: Pick<MissingAadhaarItem, 'table_from' | 'id'>): string {
+    return `${item.table_from}_${item.id}`;
+  }
+
+  onMissingAadhaarInput(item: MissingAadhaarItem, event: any): void {
+    const key = this.getMissingRowKey(item);
+    const raw = event?.target?.value || '';
+    const clean = String(raw).replace(/\D/g, '').slice(0, 12);
+    if (event?.target) {
+      event.target.value = clean;
+    }
+    this.missingAadhaarInputs[key] = clean;
+    this.missingAadhaarErrors[key] = '';
+    this.missingAadhaarDuplicateFlags[key] = false;
+
+    if (clean.length === 12) {
+      this.verifyMissingAadhaar(item);
+    }
+  }
+
+  verifyMissingAadhaar(item: MissingAadhaarItem, onComplete?: (ok: boolean) => void): void {
+    const key = this.getMissingRowKey(item);
+    const aadhaar = trimString(this.missingAadhaarInputs[key]);
+
+    this.missingAadhaarErrors[key] = '';
+    this.missingAadhaarDuplicateFlags[key] = false;
+
+    if (!aadhaar) {
+      this.missingAadhaarErrors[key] = 'Aadhaar number is required.';
+      if (onComplete) onComplete(false);
+      return;
+    }
+    if (!/^\d{12}$/.test(aadhaar)) {
+      this.missingAadhaarErrors[key] = 'Must be exactly 12 digits.';
+      if (onComplete) onComplete(false);
+      return;
+    }
+
+    const excludeQuarterId = item.table_from === 'data1' ? item.id : undefined;
+    const excludeUserId = item.table_from !== 'data1' && item.userId ? item.userId : undefined;
+
+    this.QuarterService.verifyAadhaar(
+      aadhaar,
+      (res: any) => {
+        if (res && (res.message === 'exist' || res.status === false)) {
+          const existingSource = res.source === 'user' ? 'User Account' : 'Quarter Master';
+          const msg = `This Aadhaar number is already registered in ${existingSource}.`;
+          this.missingAadhaarDuplicateFlags[key] = true;
+          this.missingAadhaarErrors[key] = msg;
+          this.toastr.error(msg, 'Already Registered');
+          if (onComplete) onComplete(false);
+          return;
+        }
+        this.missingAadhaarDuplicateFlags[key] = false;
+        this.missingAadhaarErrors[key] = '';
+        if (onComplete) onComplete(true);
+      },
+      excludeQuarterId,
+      excludeUserId
+    );
+  }
+
+  saveMissingAadhaar(item: MissingAadhaarItem): void {
+    const key = this.getMissingRowKey(item);
+    if (!item.canInsertAadhaar) {
+      this.toastr.warning('No linked user account found for this record.', 'Cannot Save');
+      return;
+    }
+
+    const aadhaar = trimString(this.missingAadhaarInputs[key]);
+    if (!aadhaar) {
+      this.missingAadhaarErrors[key] = 'Aadhaar number is required.';
+      this.toastr.warning('Please enter 12-digit Aadhaar number.', 'Warning');
+      return;
+    }
+    if (!/^\d{12}$/.test(aadhaar)) {
+      this.missingAadhaarErrors[key] = 'Must be exactly 12 digits.';
+      this.toastr.warning('Aadhaar number must be exactly 12 digits.', 'Warning');
+      return;
+    }
+    if (this.missingAadhaarDuplicateFlags[key]) {
+      this.toastr.error(this.missingAadhaarErrors[key] || 'This Aadhaar number is already registered.', 'Already Registered');
+      return;
+    }
+
+    this.missingAadhaarSaving[key] = true;
+    this.QuarterService.updateQuarterAadhaar(
+      {
+        table_from: item.table_from,
+        id: item.id,
+        userId: item.userId,
+        aadhaar_number: aadhaar
+      },
+      (res: any) => {
+        this.missingAadhaarSaving[key] = false;
+        if (!res || res.status === false) {
+          const errMsg = res?.message || 'Unable to save Aadhaar number.';
+          this.missingAadhaarErrors[key] = errMsg;
+          if (errMsg.toLowerCase().includes('already registered')) {
+            this.missingAadhaarDuplicateFlags[key] = true;
+          }
+          this.toastr.error(errMsg, 'Error');
+          return;
+        }
+
+        delete this.missingAadhaarInputs[key];
+        delete this.missingAadhaarErrors[key];
+        delete this.missingAadhaarDuplicateFlags[key];
+        this.toastr.success(res.message || 'Aadhaar number saved successfully.', 'Saved');
+        this.loadData();
+      }
+    );
+  }
+
+  openDuplicateRecord(rec: QuarterDuplicateRecord): void {
+    const matched = (this.mergedData || []).find(
+      (item: any) => item.table_from === rec.table_from && String(item.id) === String(rec.id)
+    );
+    this.showRequestUpdateModal(matched || { ...rec });
+  }
+
+  getSourceLabel(tableFrom?: string | null, sourceLabel?: string | null): string {
+    return formatQuarterSourceLabel(tableFrom, sourceLabel);
+  }
 
 
   department = () => {
@@ -394,22 +668,31 @@ mergeTables() {
   // for quarter apply
 
   setQuarterLocation() {
+    this.qtr.sec_id = "";
+    this.qtr.type = "";
+    this.sectorData = [];
+    this.checkQuarterDuplicate('add');
+    if (!this.qtr.loc_id) {
+      return;
+    }
     this.QuarterService.getSectorData(this.qtr.loc_id, (callback: any) => {
-      console.log("jjjjjjjjjjjj",callback);
-      
-      this.sectorData = callback;
-      this.qtr.sec_id = "";
-      this.qtr.type = "";
-    })
+      this.sectorData = Array.isArray(callback) ? callback : [];
+    });
   }
 
   // for update 
   setQuarterLocationUpdate(){
+    this.selectedQuarter.sec_id = "";
+    this.filteredSectors = [];
+    this.checkQuarterDuplicate('edit');
+    if (!this.selectedQuarter.loc_id) {
+      return;
+    }
     this.QuarterService.getSectorData(this.selectedQuarter.loc_id, (callback: any) => {
-      this.filteredSectors = callback;
-      
-      this.selectedQuarter.sec_id = "";
-    })
+      this.filteredSectors = Array.isArray(callback)
+        ? callback.map((s: any) => ({ ...s, id: Number(s.id), locationId: Number(s.locationId) }))
+        : [];
+    });
   }
 
 
@@ -470,7 +753,7 @@ mergeTables() {
   // Allotment order image select
 
   onFileSelectedAllotment(event: any) {
-    if (event.target.files.length > 0 && event.target.files[0].size < 2000000) {
+    if (event.target.files.length > 0 && event.target.files[0].size <= 2 * 1024 * 1024) {
       this.uploadImageObject.allotment = event.target.files[0];
       const file = event.target.files[0];
       const fileName = file.name;
@@ -492,6 +775,135 @@ mergeTables() {
 
 
 
+  checkAadhaarUnique(mode: 'add' | 'edit' = 'add') {
+    const isEdit = mode === 'edit';
+    const raw = isEdit ? this.selectedQuarter?.aadhaar_number : this.qtr?.aadhaar_number;
+    const aadhaar = trimString(raw);
+
+    if (isEdit) {
+      this.editAadhaarError = '';
+      this.isEditAadhaarExist = false;
+    } else {
+      this.aadhaarError = '';
+      this.isAadhaarExist = false;
+    }
+
+    if (!aadhaar) {
+      const msg = 'Aadhaar number is required.';
+      if (isEdit) this.editAadhaarError = msg;
+      else this.aadhaarError = msg;
+      return;
+    }
+
+    if (!/^\d{12}$/.test(aadhaar)) {
+      const msg = 'Aadhaar number must be exactly 12 digits.';
+      if (isEdit) this.editAadhaarError = msg;
+      else this.aadhaarError = msg;
+      this.toastr.warning(msg, 'Warning');
+      return;
+    }
+
+    const excludeQuarterId = isEdit && this.selectedQuarter.table_from === 'data1'
+      ? this.selectedQuarter.id
+      : undefined;
+
+    this.QuarterService.verifyAadhaar(
+      aadhaar,
+      (res: any) => {
+        if (res && (res.message === 'exist' || res.status === false)) {
+          const dupMsg = 'This Aadhaar number is already registered.';
+          if (isEdit) {
+            this.isEditAadhaarExist = true;
+            this.editAadhaarError = dupMsg;
+          } else {
+            this.isAadhaarExist = true;
+            this.aadhaarError = dupMsg;
+          }
+          this.toastr.error(dupMsg, 'Already Registered');
+        } else {
+          if (isEdit) {
+            this.isEditAadhaarExist = false;
+            this.editAadhaarError = '';
+          } else {
+            this.isAadhaarExist = false;
+            this.aadhaarError = '';
+          }
+        }
+      },
+      excludeQuarterId
+    );
+  }
+
+  onAadhaarInput(event: any, mode: 'add' | 'edit' = 'add') {
+    const raw = event.target.value || '';
+    const clean = String(raw).replace(/\D/g, '').slice(0, 12);
+    event.target.value = clean;
+
+    if (mode === 'edit') {
+      this.selectedQuarter.aadhaar_number = clean;
+      if (clean.length === 12) {
+        this.checkAadhaarUnique('edit');
+      } else if (this.isEditAadhaarExist || this.editAadhaarError) {
+        this.isEditAadhaarExist = false;
+        this.editAadhaarError = '';
+      }
+      return;
+    }
+
+    this.qtr.aadhaar_number = clean;
+    if (clean.length === 12) {
+      this.checkAadhaarUnique('add');
+    } else if (this.isAadhaarExist || this.aadhaarError) {
+      this.isAadhaarExist = false;
+      this.aadhaarError = '';
+    }
+  }
+
+  checkQuarterDuplicate(mode: 'add' | 'edit' = 'add'): boolean {
+    const isEdit = mode === 'edit';
+    const match = findLocalQuarterDuplicate(
+      this.mergedData,
+      isEdit
+        ? {
+            loc_id: this.selectedQuarter?.loc_id,
+            sec_id: this.selectedQuarter?.sec_id,
+            qrtr_type: this.selectedQuarter?.qrtr_type,
+            qrtr_no: this.selectedQuarter?.qrtr_no,
+            excludeTable: this.selectedQuarter?.table_from,
+            excludeId: this.selectedQuarter?.id
+          }
+        : {
+            loc_id: this.qtr?.loc_id,
+            sec_id: this.qtr?.sec_id,
+            qrtr_type: this.qtr?.type,
+            qrtr_no: this.qtr?.qrtr_no
+          }
+    );
+
+    if (match) {
+      const allottee = trimString(match.allottee_name) || '-';
+      const sourceName = this.getSourceLabel(match.table_from);
+      const msg = `Duplicate quarter: already exists in ${sourceName} (ID ${match.id}, Allottee: ${allottee}, Qtr "${match.qrtr_no}").`;
+      if (isEdit) {
+        this.isEditDuplicateQuarterExist = true;
+        this.editDuplicateQuarterError = msg;
+      } else {
+        this.isDuplicateQuarterExist = true;
+        this.duplicateQuarterError = msg;
+      }
+      return true;
+    }
+
+    if (isEdit) {
+      this.isEditDuplicateQuarterExist = false;
+      this.editDuplicateQuarterError = '';
+    } else {
+      this.isDuplicateQuarterExist = false;
+      this.duplicateQuarterError = '';
+    }
+    return false;
+  }
+
   save() {
     let isValid = this.validateInputs();
     if (isValid) {
@@ -499,6 +911,8 @@ mergeTables() {
           this.spiner();
           const formData = new FormData();
           formData.append("allottee_name", this.qtr.allottee_name);
+          formData.append("aadhaar_number", this.qtr.aadhaar_number);
+          formData.append("dob", this.qtr.dob || "");
           formData.append("designation", this.qtr.designation);
           formData.append("department_id", this.qtr.department_id);
           formData.append("gMapLink", this.qtr.gMapLink);
@@ -547,61 +961,86 @@ mergeTables() {
 
 
   validateInputs = () => {
-    // // console.log("Saving project before validate", this.qtr);
-    if (this.qtr.allottee_name === '' || this.qtr.allottee_name === null || this.qtr.allottee_name === undefined) {
+    const allotteeName = trimString(this.qtr.allottee_name);
+    if (!allotteeName) {
       this.toastr.warning('Please type allottee name.', 'Warning', {
         disableTimeOut: false
       });
       return false;
     }
-    if (this.qtr.designation === '' || this.qtr.designation === null || this.qtr.designation === undefined) {
+    this.qtr.allottee_name = allotteeName;
+
+    const aadhaar = trimString(this.qtr.aadhaar_number);
+    if (!aadhaar) {
+      this.toastr.warning('Please enter 12-digit Aadhaar number.', 'Warning');
+      this.aadhaarError = 'Aadhaar number is required.';
+      return false;
+    }
+    if (!/^\d{12}$/.test(aadhaar)) {
+      this.toastr.warning('Aadhaar number must be exactly 12 digits.', 'Warning');
+      this.aadhaarError = 'Aadhaar number must be exactly 12 digits.';
+      return false;
+    }
+    if (this.isAadhaarExist) {
+      this.toastr.error('This Aadhaar number is already registered.', 'Already Registered');
+      return false;
+    }
+    this.qtr.aadhaar_number = aadhaar;
+
+    const dobCheck = validateDobValue(this.qtr.dob, true, this.toastr);
+    if (!dobCheck.valid) {
+      return false;
+    }
+    this.qtr.dob = dobCheck.trimmedDob;
+
+    const designation = trimString(this.qtr.designation);
+    if (!designation) {
       this.toastr.warning('Please type designation.', 'Warning', {
         disableTimeOut: false
       });
       return false;
     }
-    if (this.qtr.department_id === '' || this.qtr.department_id === null || this.qtr.department_id === undefined) {
+    this.qtr.designation = designation;
+
+    if (isBlankValue(this.qtr.department_id)) {
       this.toastr.warning('Please select department.', 'Warning', {
         disableTimeOut: false
       });
       return false;
     }
-    if (this.qtr.loc_id === '' || this.qtr.loc_id === null || this.qtr.loc_id === undefined) {
-      this.toastr.warning('Please select location.', 'Warning', {
-        disableTimeOut: false
-      });
+
+    const quarterValidation = validateQuarterFields(
+      {
+        loc_id: this.qtr.loc_id,
+        sec_id: this.qtr.sec_id,
+        qrtr_type: this.qtr.type,
+        qrtr_no: this.qtr.qrtr_no,
+        sectors: this.sectorData
+      },
+      this.toastr
+    );
+    if (!quarterValidation.valid) {
       return false;
     }
-    if (this.qtr.sec_id === '' || this.qtr.sec_id === null || this.qtr.sec_id === undefined) {
-      this.toastr.warning('Please select sector', 'Warning', {
-        disableTimeOut: false
-      });
+    this.qtr.qrtr_no = quarterValidation.trimmedQuarterNo;
+
+    if (this.checkQuarterDuplicate('add')) {
+      this.toastr.error(this.duplicateQuarterError, 'Duplicate Quarter');
       return false;
     }
-    if (this.qtr.type === '' || this.qtr.type === null || this.qtr.type === undefined) {
-      this.toastr.warning('Please select type', 'Warning', {
-        disableTimeOut: false
-      });
-      return false;
-    }
-    if (this.qtr.qrtr_no === '' || this.qtr.qrtr_no === null || this.qtr.qrtr_no === undefined) {
-      this.toastr.warning('Please type Quarter number', 'Warning', {
-        disableTimeOut: false
-      });
-      return false;
-    }
-    // if (this.uploadImageObject.image === '' || this.uploadImageObject.image === null || this.uploadImageObject.image === undefined) {
-    //   this.toastr.warning('Please select photo', 'Warning', {
-    //     disableTimeOut: false
-    //   });
-    //   return false;
-    // }
+
     return true;
   }
 
 
   resetFreshForm(){
     this.qtr.allottee_name = "";
+    this.qtr.aadhaar_number = "";
+    this.qtr.dob = "";
+    this.aadhaarError = "";
+    this.isAadhaarExist = false;
+    this.duplicateQuarterError = "";
+    this.isDuplicateQuarterExist = false;
     this.qtr.designation = "";
     this.qtr.department_id = "";
     this.qtr.gMapLink = "";
@@ -629,68 +1068,44 @@ mergeTables() {
 
   FilterChange(data: Event) {
     const value = (data.target as HTMLInputElement).value;
-    this.dataSource.filter = value;
+    if (this.dataSource) {
+      this.dataSource.filter = value.trim().toLowerCase();
+      if (this.dataSource.paginator) {
+        this.dataSource.paginator.firstPage();
+      }
+    }
   }
 
+  private applyTableFilters(): void {
+    const filteredData = (this.apiResponse || []).filter((item: any) => {
+      const matchLoc = !this.filter.loc_id || item.loc_id == this.filter.loc_id;
+      const matchSec = !this.filter.sec_id || item.sec_id == this.filter.sec_id;
+      const matchType = !this.filter.type || item.qrtr_type === this.filter.type;
+      const matchDept = !this.filter.dept_id || item.department_id == this.filter.dept_id;
+      return matchLoc && matchSec && matchType && matchDept;
+    });
+
+    this.dataSource = updateMatTableData(this.dataSource, filteredData, this.paginator, this.sort);
+  }
 
   FilterChangeLocation($event: any) {
+    this.filter.sec_id = '';
+    this.filter.type = '';
     this.setLocation();
-    if (!this.filter.loc_id) {
-      this.dataSource = new MatTableDataSource(this.apiResponse);
-      this.dataSource.paginator = this.paginator;
-      this.dataSource.sort = this.sort;
-      return;
-    }
-    let filteredData = _.filter(this.apiResponse, (item) => {
-      return item.loc_id == this.filter.loc_id;
-    });
-    this.dataSource = new MatTableDataSource(filteredData);
-    this.dataSource.paginator = this.paginator;
-    this.dataSource.sort = this.sort;
+    this.applyTableFilters();
   }
 
   FilterChangeSector($event: any) {
-    let filteredData = _.filter(this.apiResponse, (item) => {
-      return item.sec_id == this.filter.sec_id;
-    })
-    // // console.log("hhhh", filteredData);
-    this.filter.type = "";
-    this.dataSource = new MatTableDataSource(filteredData);
+    this.filter.type = '';
+    this.applyTableFilters();
   }
+
   FilterChangeQrtrType($event: any) {
-    let filteredData = _.filter(this.apiResponse, (item) => {
-      return item.qrtr_type == this.filter.type && item.sec_id == this.filter.sec_id && item.loc_id == this.filter.loc_id;
-    })
-    // // console.log("hhhh", filteredData);
-    this.dataSource = new MatTableDataSource(filteredData);
+    this.applyTableFilters();
   }
 
   FilterChangeDepartment($event: any) {
-    let filteredData = _.filter(this.apiResponse, (item) => {
-      console.log("jjjjjjjjjjj",item.department_id);
-      console.log("kkkkkkkkkkkkkk",this.filter.loc_id);
-
-      if(this.filter.loc_id == '' && this.filter.sec_id == '' && this.filter.type == ''){
-         console.log("callll");
-        return item.department_id == this.filter.dept_id;
-      }
-      
-      if(this.filter.sec_id == '' && this.filter.type == ''){
-         console.log("callll");
-        return item.department_id == this.filter.dept_id &&  item.loc_id == this.filter.loc_id;
-      }
-
-      if(this.filter.type == ''){
-         console.log("callll");
-        return item.department_id == this.filter.dept_id && item.sec_id == this.filter.sec_id && item.loc_id == this.filter.loc_id;
-      }
-
-      // return false;
-
-      return item.department_id == this.filter.dept_id &&  item.qrtr_type == this.filter.type && item.sec_id == this.filter.sec_id && item.loc_id == this.filter.loc_id;
-    })
-    // // console.log("hhhh", filteredData);
-    this.dataSource = new MatTableDataSource(filteredData);
+    this.applyTableFilters();
   }
 
   resetFilter() {
@@ -781,7 +1196,11 @@ mergeTables() {
 
   showRequestUpdateModal(row: any) {
     console.log("Selected Quarter=", row);
-    this.selectedQuarter = row;
+    this.editAadhaarError = '';
+    this.isEditAadhaarExist = false;
+    this.editDuplicateQuarterError = '';
+    this.isEditDuplicateQuarterExist = false;
+    this.selectedQuarter = { aadhaar_number: '', dob: '', ...row };
   }
 
   deleteQuarter() {
@@ -812,11 +1231,16 @@ mergeTables() {
     let isValid = this.validateUpdateInputs();
     if(isValid){
         this.QuarterService.updateQuarter(this.selectedQuarter, (res: any) =>{
+          if (!res || res.status === false || res.error) {
+            this.isSaving = false;
+            return;
+          }
           this.returnMsg = res.message;
-          // // console.log("lllllllllll",this.returnMsg);
           this.location();
           this.isEditing = false;
           this.originalQuarter = null;
+          this.editAadhaarError = '';
+          this.isEditAadhaarExist = false;
           let ele:any = document.getElementById('updateModalClose');
           ele.click();
           this.isSaving = false;
@@ -825,56 +1249,81 @@ mergeTables() {
       }else{
         this.isSaving = false;
       }
-      // this.closeUpdateModal();
-      // this.loadData();
   }
   
 
 
   validateUpdateInputs = () => {
-    // // console.log("Saving project before validate", this.selectedQuarter);
-    if (this.selectedQuarter.allottee_name === '' || this.selectedQuarter.allottee_name === null || this.selectedQuarter.allottee_name === undefined) {
+    const allotteeName = trimString(this.selectedQuarter.allottee_name);
+    if (!allotteeName) {
       this.toastr.warning('Please type allottee name.', 'Warning', {
         disableTimeOut: false
       });
       return false;
     }
-    if (this.selectedQuarter.designation === '' || this.selectedQuarter.designation === null || this.selectedQuarter.designation === undefined) {
+    this.selectedQuarter.allottee_name = allotteeName;
+
+    if (this.selectedQuarter.table_from === 'data1') {
+      const aadhaar = trimString(this.selectedQuarter.aadhaar_number);
+      if (!aadhaar) {
+        this.toastr.warning('Please enter 12-digit Aadhaar number.', 'Warning');
+        this.editAadhaarError = 'Aadhaar number is required.';
+        return false;
+      }
+      if (!/^\d{12}$/.test(aadhaar)) {
+        this.toastr.warning('Aadhaar number must be exactly 12 digits.', 'Warning');
+        this.editAadhaarError = 'Aadhaar number must be exactly 12 digits.';
+        return false;
+      }
+      if (this.isEditAadhaarExist) {
+        this.toastr.error('This Aadhaar number is already registered.', 'Already Registered');
+        return false;
+      }
+      this.selectedQuarter.aadhaar_number = aadhaar;
+
+      const dobCheck = validateDobValue(this.selectedQuarter.dob, true, this.toastr);
+      if (!dobCheck.valid) {
+        return false;
+      }
+      this.selectedQuarter.dob = dobCheck.trimmedDob;
+    }
+
+    const designation = trimString(this.selectedQuarter.designation);
+    if (!designation) {
       this.toastr.warning('Please type designation.', 'Warning', {
         disableTimeOut: false
       });
       return false;
     }
-    if (this.selectedQuarter.department_id === '' || this.selectedQuarter.department_id === null || this.selectedQuarter.department_id === undefined) {
+    this.selectedQuarter.designation = designation;
+
+    if (isBlankValue(this.selectedQuarter.department_id)) {
       this.toastr.warning('Please select department.', 'Warning', {
         disableTimeOut: false
       });
       return false;
     }
-    if (this.selectedQuarter.loc_id === '' || this.selectedQuarter.loc_id === null || this.selectedQuarter.loc_id === undefined) {
-      this.toastr.warning('Please select location.', 'Warning', {
-        disableTimeOut: false
-      });
+
+    const quarterValidation = validateQuarterFields(
+      {
+        loc_id: this.selectedQuarter.loc_id,
+        sec_id: this.selectedQuarter.sec_id,
+        qrtr_type: this.selectedQuarter.qrtr_type,
+        qrtr_no: this.selectedQuarter.qrtr_no,
+        sectors: this.filteredSectors
+      },
+      this.toastr
+    );
+    if (!quarterValidation.valid) {
       return false;
     }
-    if (this.selectedQuarter.sec_id === '' || this.selectedQuarter.sec_id === null || this.selectedQuarter.sec_id === undefined) {
-      this.toastr.warning('Please select sector', 'Warning', {
-        disableTimeOut: false
-      });
+    this.selectedQuarter.qrtr_no = quarterValidation.trimmedQuarterNo;
+
+    if (this.checkQuarterDuplicate('edit')) {
+      this.toastr.error(this.editDuplicateQuarterError, 'Duplicate Quarter');
       return false;
     }
-    if (this.selectedQuarter.qrtr_type === '' || this.selectedQuarter.qrtr_type === null || this.selectedQuarter.qrtr_type === undefined) {
-      this.toastr.warning('Please select type', 'Warning', {
-        disableTimeOut: false
-      });
-      return false;
-    }
-    if (this.selectedQuarter.qrtr_no === '' || this.selectedQuarter.qrtr_no === null || this.selectedQuarter.qrtr_no === undefined) {
-      this.toastr.warning('Please type Quarter number', 'Warning', {
-        disableTimeOut: false
-      });
-      return false;
-    }
+
     return true;
   }
 
@@ -1032,14 +1481,19 @@ updateFreshQuarter(){
     
     if(isValid){
         this.QuarterService.updateFreshQuarter(this.selectedQuarter, (res: any) =>{
+          if (!res || res.status === false || res.error) {
+            this.isSaving = false;
+            return;
+          }
           this.returnMsg = res.message;
           // // console.log("lllllllllll",this.returnMsg);
           this.location();
           // let ele:any = document.getElementById('updateModalClose');
           // ele.click();
           this.isSaving = false;
-          // this.loadData();
-          this.isEditing = !this.isEditing;
+          this.loadData();
+          this.isEditing = false;
+          this.originalQuarter = null;
         });
       }else{
         this.isSaving = false;
@@ -1058,6 +1512,10 @@ updateFreshQuarter(){
     
     if(isValid){
         this.QuarterService.updateQuarterAllotment(this.selectedQuarter, (res: any) =>{
+          if (!res || res.status === false || res.error) {
+            this.isSaving = false;
+            return;
+          }
           this.returnMsg = res.message;
           // // console.log("lllllllllll",this.returnMsg);
           this.location();

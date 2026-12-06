@@ -511,7 +511,7 @@ civic(){
 
 //for Annexure Card
 onFileSelectAnnexure(event:any) {
-  if (event.target.files.length > 0 && event.target.files[0].size < 204800 ) {
+  if (event.target.files.length > 0 && event.target.files[0].size <= 2 * 1024 * 1024 ) {
     this.uploadImageObject.annexure = event.target.files[0];
     const file = event.target.files[0];
     const fileName = file.name;
@@ -525,7 +525,7 @@ onFileSelectAnnexure(event:any) {
       ? this.uploadImageObject.annexure["name"]
       : "Choose File";
   }else {
-    this.toastr.error('Image size should be less than 200kb','Error',{
+    this.toastr.error('Image size should be less than 2 MB','Error',{
       disableTimeOut:false
     });
   }
@@ -534,7 +534,7 @@ onFileSelectAnnexure(event:any) {
 
 //for PAN Card
 onFileSelect(event:any) {
-  if (event.target.files.length > 0 && event.target.files[0].size < 204800 ) {
+  if (event.target.files.length > 0 && event.target.files[0].size <= 2 * 1024 * 1024 ) {
     this.uploadImageObject.pan = event.target.files[0];
     const file = event.target.files[0];
     const fileName = file.name;
@@ -548,7 +548,7 @@ onFileSelect(event:any) {
       ? this.uploadImageObject.pan["name"]
       : "Choose File";
   }else {
-    this.toastr.error('Image size should be less than 200kb','Error',{
+    this.toastr.error('Image size should be less than 2 MB','Error',{
       disableTimeOut:false
     });
   }
@@ -557,7 +557,7 @@ onFileSelect(event:any) {
 
 
 onFileSelected(event:any) {
-  if (event.target.files.length > 0 && event.target.files[0].size < 204800) {
+  if (event.target.files.length > 0 && event.target.files[0].size <= 2 * 1024 * 1024) {
     this.uploadImageObject.adhar = event.target.files[0];
     const file = event.target.files[0];
     const fileName = file.name;
@@ -571,7 +571,7 @@ onFileSelected(event:any) {
       ? this.uploadImageObject.adhar["name"]
       : "Choose File";
   }else {
-    this.toastr.error('Image size should be less than 200kb','Error',{
+    this.toastr.error('Image size should be less than 2 MB','Error',{
       disableTimeOut:false
     });
   }
@@ -579,7 +579,7 @@ onFileSelected(event:any) {
 };
 
 onFileSelectedPhoto(event:any) {
-  if (event.target.files.length > 0 && event.target.files[0].size < 204800) {
+  if (event.target.files.length > 0 && event.target.files[0].size <= 2 * 1024 * 1024) {
     this.uploadImageObject.photo = event.target.files[0];
     const file = event.target.files[0];
     const fileName = file.name;
@@ -595,7 +595,7 @@ onFileSelectedPhoto(event:any) {
       ? this.uploadImageObject.photo["name"]
       : "Choose File";
   }else {
-    this.toastr.error('Image size should be less than 200kb','Error',{
+    this.toastr.error('Image size should be less than 2 MB','Error',{
       disableTimeOut:false
     });
   }
@@ -604,7 +604,7 @@ onFileSelectedPhoto(event:any) {
 
 
 onFileSelectedsign(event:any) {
-  if (event.target.files.length > 0 && event.target.files[0].size < 204800) {
+  if (event.target.files.length > 0 && event.target.files[0].size <= 2 * 1024 * 1024) {
     this.uploadImageObject.sign = event.target.files[0];
     const file = event.target.files[0];
     const fileName = file.name;
@@ -619,7 +619,7 @@ onFileSelectedsign(event:any) {
       ? this.uploadImageObject.sign["name"]
       : "Choose File";
   }else {
-    this.toastr.error('Image size should be less than 200kb','Error',{
+    this.toastr.error('Image size should be less than 2 MB','Error',{
       disableTimeOut:false
     });
   }
@@ -628,7 +628,7 @@ onFileSelectedsign(event:any) {
 
 
 onFileSelectedId(event:any) {
-  if (event.target.files.length > 0 && event.target.files[0].size < 204800) {
+  if (event.target.files.length > 0 && event.target.files[0].size <= 2 * 1024 * 1024) {
     this.uploadImageObject.idCard = event.target.files[0];
     const file = event.target.files[0];
     const fileName = file.name;
@@ -642,7 +642,7 @@ onFileSelectedId(event:any) {
       ? this.uploadImageObject.idCard["name"]
       : "Choose File";
   }else {
-    this.toastr.error('Image size should be less than 200kb','Error',{
+    this.toastr.error('Image size should be less than 2 MB','Error',{
       disableTimeOut:false
     });
   }
@@ -976,7 +976,7 @@ setLocation(){
 // Allotment order image select
 
 onFileSelectedAllotment(event: any) {
-  if (event.target.files.length > 0 && event.target.files[0].size < 2000000) {
+  if (event.target.files.length > 0 && event.target.files[0].size <= 2 * 1024 * 1024) {
     this.uploadImageObject.allotment = event.target.files[0];
     const file = event.target.files[0];
     const fileName = file.name;
@@ -1095,7 +1095,7 @@ validateAllotment = () => {
 // Door order image select
 
 onFileSelectedDoor(event: any) {
-  if (event.target.files.length > 0 && event.target.files[0].size < 2000000) {
+  if (event.target.files.length > 0 && event.target.files[0].size <= 2 * 1024 * 1024) {
     this.uploadImageObject.door = event.target.files[0];
     const file = event.target.files[0];
     const fileName = file.name;
@@ -1159,7 +1159,7 @@ uploadDoor() {
 // Windows order image select
 
 onFileSelectedWindows (event: any) {
-  if (event.target.files.length > 0 && event.target.files[0].size < 2000000) {
+  if (event.target.files.length > 0 && event.target.files[0].size <= 2 * 1024 * 1024) {
     this.uploadImageObject.windows = event.target.files[0];
     const file = event.target.files[0];
     const fileName = file.name;
@@ -1226,7 +1226,7 @@ uploadWindow() {
 // Walls  order image select
 
 onFileSelectedWalls (event: any) {
-  if (event.target.files.length > 0 && event.target.files[0].size < 2000000) {
+  if (event.target.files.length > 0 && event.target.files[0].size <= 2 * 1024 * 1024) {
     this.uploadImageObject.walls = event.target.files[0];
     const file = event.target.files[0];
     const fileName = file.name;
@@ -1293,7 +1293,7 @@ uploadWall() {
 // Ceiling   order image select
 
 onFileSelectedCeiling (event: any) {
-  if (event.target.files.length > 0 && event.target.files[0].size < 2000000) {
+  if (event.target.files.length > 0 && event.target.files[0].size <= 2 * 1024 * 1024) {
     this.uploadImageObject.ceiling = event.target.files[0];
     const file = event.target.files[0];
     const fileName = file.name;
@@ -1360,7 +1360,7 @@ uploadCeiling() {
 // Wiring order image select
 
 onFileSelectedWiring (event: any) {
-  if (event.target.files.length > 0 && event.target.files[0].size < 2000000) {
+  if (event.target.files.length > 0 && event.target.files[0].size <= 2 * 1024 * 1024) {
     this.uploadImageObject.wiring = event.target.files[0];
     const file = event.target.files[0];
     const fileName = file.name;
@@ -1426,7 +1426,7 @@ uploadWiring() {
 // Tank order image select
 
 onFileSelectedTank (event: any) {
-  if (event.target.files.length > 0 && event.target.files[0].size < 2000000) {
+  if (event.target.files.length > 0 && event.target.files[0].size <= 2 * 1024 * 1024) {
     this.uploadImageObject.tank = event.target.files[0];
     const file = event.target.files[0];
     const fileName = file.name;
@@ -1493,7 +1493,7 @@ uploadTank() {
 // roof order image select
 
 onFileSelectedRoof (event: any) {
-  if (event.target.files.length > 0 && event.target.files[0].size < 2000000) {
+  if (event.target.files.length > 0 && event.target.files[0].size <= 2 * 1024 * 1024) {
     this.uploadImageObject.roof = event.target.files[0];
     const file = event.target.files[0];
     const fileName = file.name;

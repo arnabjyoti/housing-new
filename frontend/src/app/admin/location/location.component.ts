@@ -1,13 +1,14 @@
 import { Component, EventEmitter, OnInit, Output, ViewChild } from '@angular/core';
 import { environment } from 'src/environments/environment';
 import { LocationService } from './location.service';
-import {MatTableModule, MatTableDataSource} from '@angular/material/table';
-import {MatPaginator, MatPaginatorModule} from '@angular/material/paginator';
-import {MatButtonModule} from '@angular/material/button';
-import {MatInputModule} from '@angular/material/input';
+import { MatTableModule, MatTableDataSource } from '@angular/material/table';
+import { MatPaginator, MatPaginatorModule } from '@angular/material/paginator';
+import { MatButtonModule } from '@angular/material/button';
+import { MatInputModule } from '@angular/material/input';
 import { MatSort } from '@angular/material/sort';
-import {MatFormFieldModule} from '@angular/material/form-field';
-import {FormsModule} from '@angular/forms';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { FormsModule } from '@angular/forms';
+import { ToastrService } from 'ngx-toastr';
 
 
 export interface locationData {
@@ -19,16 +20,16 @@ export interface locationData {
   templateUrl: './location.component.html',
   styleUrls: ['./location.component.css'],
   standalone: true,
-  imports: [MatTableModule, MatPaginatorModule, MatButtonModule, MatInputModule,FormsModule, MatFormFieldModule,],
+  imports: [MatTableModule, MatPaginatorModule, MatButtonModule, MatInputModule, FormsModule, MatFormFieldModule,],
 })
-export class LocationComponent implements OnInit{
-  public displayedColumns: string[] = ['Sl','location_name','action'];
+export class LocationComponent implements OnInit {
+  public displayedColumns: string[] = ['Sl', 'location_name', 'action'];
   dataSource !: MatTableDataSource<locationData>
   @ViewChild(MatPaginator) paginator !: MatPaginator;
   @ViewChild(MatSort) sort !: MatSort;
   public endpoint: any;
   locationName: any;
-  returnMsg:any;
+  returnMsg: any;
   public locationData = {
     location_name: ""
   };
@@ -41,17 +42,18 @@ export class LocationComponent implements OnInit{
   @Output() added = new EventEmitter<any>();
   constructor(
     private LocationService: LocationService,
-  ){
+    private toastr: ToastrService,
+  ) {
     this.endpoint = environment.BASE_URL;
     this.init();
   }
-  init = () =>{
+  init = () => {
     let token = JSON.parse(JSON.stringify(localStorage.getItem('token')));
     token = JSON.parse(token);
     console.log("Token=", token);
-    if(!token.usr.accessKeyword){
+    if (!token?.usr?.accessKeyword) {
       console.log("gggggggggggggggggggggg");
-      
+
       return;
     }
   }
@@ -60,9 +62,9 @@ export class LocationComponent implements OnInit{
     this.location();
   }
 
-  location=()=>{
+  location = () => {
     let requestObject = {};
-    this.LocationService.getLocation(requestObject, (callback:any)=>{
+    this.LocationService.getLocation(requestObject, (callback: any) => {
       if (Array.isArray(callback)) {
         // Exclude any location with status '0' or 0
         const activeLocations: locationData[] = callback.filter((loc: any) => loc.status !== '0' && loc.status !== 0);
@@ -72,42 +74,39 @@ export class LocationComponent implements OnInit{
       } else {
         this.dataSource = new MatTableDataSource<locationData>([]);
       }
-    });  
-  }
-
-  FilterChange(data:Event){
-    const value=(data.target as HTMLInputElement).value;
-    if (this.dataSource) {
-      this.dataSource.filter=value;
-    }
-  }
-
-  save() {
-    this.isSaving = true;
-    this.LocationService.addLocation(this.locationData.location_name, (res: any) =>{
-      this.returnMsg = res.message;
-      console.log("lllllllllll",this.returnMsg);
-      this.location();
-      let ele:any = document.getElementById('modalClose');
-      if (ele) ele.click();
-      this.isSaving = false;
-      this.added.emit({ response: true });
-      this.resetForm();
     });
   }
 
-  showLocUpdateModal(row:any) {
+  FilterChange(data: Event) {
+    const value = (data.target as HTMLInputElement).value;
+    if (this.dataSource) {
+      this.dataSource.filter = value;
+    }
+  }
+
+  notifySupportForAdd() {
+    this.toastr.warning('Please contact support to add a new location.', 'Contact Support');
+  }
+
+  save() {
+    this.isSaving = false;
+    this.notifySupportForAdd();
+    let ele: any = document.getElementById('modalClose');
+    if (ele) ele.click();
+  }
+
+  showLocUpdateModal(row: any) {
     console.log("Selected Location=", row);
     this.selectedLocation = { ...row };
-    
-    let updateModal:any = document.getElementById("LocUpdate");
+
+    let updateModal: any = document.getElementById("LocUpdate");
     if (updateModal) {
       updateModal.classList.remove("hidden");
       updateModal.classList.add("show");
     }
   };
 
-  update(){
+  update() {
     const requestObject = {
       ID: this.selectedLocation.id,
       location_name: this.selectedLocation.loc_name,
@@ -115,9 +114,9 @@ export class LocationComponent implements OnInit{
     console.log("dddddddddd", requestObject);
     this.LocationService.updateLocation(requestObject, (res: any) => {
       this.returnMsg = res.message;
-      console.log("lllllllllll",this.returnMsg);
+      console.log("lllllllllll", this.returnMsg);
       this.location();
-      let cls:any = document.getElementById('modalClosed');
+      let cls: any = document.getElementById('modalClosed');
       if (cls) cls.click();
       this.isSaving = false;
       this.added.emit({ response: true });
@@ -135,7 +134,7 @@ export class LocationComponent implements OnInit{
   }
 
 
-  resetForm(){
+  resetForm() {
     this.locationData.location_name = '';
   }
 }

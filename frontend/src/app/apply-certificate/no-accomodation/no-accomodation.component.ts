@@ -343,7 +343,7 @@ padZero(num: number): string {
 
   onFileSelect(event: any) {
     console.log(event.target.files[0].size);
-    if (event.target.files.length > 0 && event.target.files[0].size < 500000) {
+    if (event.target.files.length > 0 && event.target.files[0].size <= 2 * 1024 * 1024) {
       this.uploadImageObject.pan = event.target.files[0];
 
       const file = event.target.files[0];
@@ -362,7 +362,7 @@ padZero(num: number): string {
         ? this.uploadImageObject.pan["name"]
         : "Choose File";
     } else {
-      this.toastr.error('Image size should be less than 500kb', 'Error', {
+      this.toastr.error('Image size should be less than 2 MB', 'Error', {
         disableTimeOut: false
       });
     }

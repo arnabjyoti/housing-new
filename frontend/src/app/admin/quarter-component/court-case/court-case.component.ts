@@ -10,6 +10,7 @@ import { MatSort } from '@angular/material/sort';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { ToastrService } from 'ngx-toastr';
 import { environment } from 'src/environments/environment';
+import { updateMatTableData } from 'src/app/services/table-filter';
 import { NgxSpinnerModule, NgxSpinnerService } from 'ngx-spinner';
 import { locationData } from '../../location/location.component';
 import * as _ from 'lodash';
@@ -198,50 +199,58 @@ export class CourtCaseComponent implements OnInit {
 
       this.apiResponse = this.caseListData;
 
-      this.dataSource = new MatTableDataSource(this.caseListData);
-      this.dataSource.paginator = this.paginator;
-      this.dataSource.sort = this.sort;
+      this.dataSource = updateMatTableData(this.dataSource, this.caseListData, this.paginator, this.sort);
 
       console.log("Processed Case Data:", this.dataSource);
     });
   };
 
-  FilterChange(data:Event){
-    const value=(data.target as HTMLInputElement).value;
-    this.dataSource.filter=value;
+  FilterChange(data: Event) {
+    const value = (data.target as HTMLInputElement).value;
+    if (this.dataSource) {
+      this.dataSource.filter = value.trim().toLowerCase();
+      if (this.dataSource.paginator) {
+        this.dataSource.paginator.firstPage();
+      }
+    }
   }
 
-  FilterChangeLocation($event:any){
-    let filteredData = _.filter(this.apiResponse,(item)=>{
-      return item.locationId == this.filter.loc_id;
-    })
-    console.log("ssssss",filteredData);
-    this.dataSource = new MatTableDataSource(filteredData);
+  private applyTableFilters(): void {
+    const filteredData = (this.apiResponse || []).filter((item: any) => {
+      const matchLoc = !this.filter.loc_id || item.locationId == this.filter.loc_id;
+      const matchSec = !this.filter.sec_id || item.sectorId == this.filter.sec_id;
+      const matchType = !this.filter.type || item.qrtr_type === this.filter.type;
+      return matchLoc && matchSec && matchType;
+    });
+    this.dataSource = updateMatTableData(this.dataSource, filteredData, this.paginator, this.sort);
   }
-  
-  FilterChangeSector($event:any){
-    let filteredData = _.filter(this.apiResponse,(item)=>{
-      return item.sectorId == this.filter.sec_id;
-    })
-    console.log("hhhh",filteredData);
-    this.filter.type = "";
-    this.dataSource = new MatTableDataSource(filteredData);
+
+  FilterChangeLocation($event: any) {
+    this.filter.sec_id = '';
+    this.filter.type = '';
+    this.setLocationforFilter();
+    this.applyTableFilters();
   }
-  FilterChangeQrtrType($event:any){
-    let filteredData = _.filter(this.apiResponse,(item)=>{
-      return item.qrtr_type == this.filter.type;
-    })
-    console.log("hhhh",filteredData);
-    this.dataSource = new MatTableDataSource(filteredData);
+
+  FilterChangeSector($event: any) {
+    this.filter.type = '';
+    this.applyTableFilters();
   }
-  
-  setLocationforFilter(){
-    this.CourtCaseService.getSectorData(this.filter.loc_id, (callback:any)=>{
-      console.log("set location",callback);
-      this.sectorData = callback;
-      this.filter.sec_id = "";
-      this.filter.type = "";
-    })
+
+  FilterChangeQrtrType($event: any) {
+    this.applyTableFilters();
+  }
+
+  setLocationforFilter() {
+    if (!this.filter.loc_id) {
+      this.sectorData = [];
+      this.filter.sec_id = '';
+      this.filter.type = '';
+      return;
+    }
+    this.CourtCaseService.getSectorData(this.filter.loc_id, (callback: any) => {
+      this.sectorData = Array.isArray(callback) ? callback : [];
+    });
   }
   
   resetFilter(){
@@ -481,7 +490,7 @@ export class CourtCaseComponent implements OnInit {
 
 
   onFileSelected(event: any) {
-    if (event.target.files.length > 0 && event.target.files[0].size < 204800) {
+    if (event.target.files.length > 0 && event.target.files[0].size <= 2 * 1024 * 1024) {
       this.uploadImageObject.court_case_doc = event.target.files[0];
       const file = event.target.files[0];
       const fileName = file.name;
@@ -495,7 +504,7 @@ export class CourtCaseComponent implements OnInit {
         ? this.uploadImageObject.court_case_doc["name"]
         : "Choose File";
     } else {
-      this.toastr.error('Image size should be less than 200kb', 'Error', {
+      this.toastr.error('Image size should be less than 2 MB', 'Error', {
         disableTimeOut: false
       });
     }

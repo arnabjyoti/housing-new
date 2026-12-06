@@ -17,6 +17,14 @@ const env = process.env.NODE_ENV || 'production';
 const config = require(path.join(__dirname, '/../config/config.json'))[env];
 
 const { createUploadConfig } = require('../helpers/fileUploadHelper');
+const { normalizeAadhaar, isValidAadhaar, findAadhaarDuplicate } = require('../helpers/aadhaarHelper');
+const { parseDob } = require('../helpers/dateHelper');
+const {
+  fetchQuarterDuplicateReport,
+  normalizeQuarterIdentity,
+  findQuarterDuplicate,
+  saveQuarterAadhaar
+} = require('../helpers/quarterDuplicatesHelper');
 
 // ─── Shared error handler ─────────────────────────────────────────────────────
 function dbError(res, err) {
@@ -76,51 +84,129 @@ module.exports = {
       .catch(err => dbError(res, err));
   },
 
-  addQuarter(req, res) {
+  async getQuarterDuplicates(req, res) {
+    try {
+      const report = await fetchQuarterDuplicateReport({
+        users: usersModel,
+        quarter: quarterModel,
+        quarterAllotment: quarterAllotmentModel,
+        application: applicationModel,
+        sector: sectorModel,
+        location: locationModel,
+        department: departmentModel
+      });
+      return res.status(200).send({ status: true, ...report });
+    } catch (err) {
+      return dbError(res, err);
+    }
+  },
 
-    return quarterModel
-      .findOne({
-        where: {
-          qrtr_no: req.body.qrtr_no,
-          sectorId: req.body.sec_id,
-          locationId: req.body.loc_id,
-          qrtr_type: req.body.type,
-          status: 1
-        }
-      })
-      .then(existingQuarter => {
-        if (existingQuarter) {
-          return res.status(400).send({
-            status: false,
-            message: 'Quarter with the same qrtr_no, sectorId, and locationId already exists'
-          });
-        } else {
-          return quarterModel
-            .create({
-              allottee_name: req.body.allottee_name,
-              designation: req.body.designation,
-              gMapLink: req.body.gMapLink,
-              qrtr_no: req.body.qrtr_no,
-              qrtr_type: req.body.type,
-              qrtr_longitude: req.body.qrtr_longitude,
-              qrtr_letitude: req.body.qrtr_letitude,
-              sectorId: req.body.sec_id,
-              locationId: req.body.loc_id,
-              departmentId: req.body.department_id,
-              status: "1",
-              allotment_order: req.file ? (req.file.filename || req.file.originalname) : null,
-            })
-            .then(project => {
-              return res.status(200).send({
-                status: true,
-                message: "Quarter added successfully",
-                quarterId: project.id
-              });
-            })
-            .catch(err => dbError(res, err));
-        }
-      })
-      .catch(err => dbError(res, err));
+  async updateQuarterAadhaar(req, res) {
+    try {
+      const payload = (req.body && req.body.requestObject) || req.body || {};
+      const result = await saveQuarterAadhaar(
+        {
+          users: usersModel,
+          quarter: quarterModel,
+          quarterAllotment: quarterAllotmentModel,
+          application: applicationModel
+        },
+        findAadhaarDuplicate,
+        payload
+      );
+      return res.status(result.httpStatus).send({
+        status: result.status,
+        message: result.message,
+        ...(result.aadhaar_number ? { aadhaar_number: result.aadhaar_number } : {})
+      });
+    } catch (err) {
+      return dbError(res, err);
+    }
+  },
+
+  async addQuarter(req, res) {
+    try {
+      const aadhaar_number = normalizeAadhaar(req.body.aadhaar_number);
+      if (!aadhaar_number) {
+        return res.status(400).send({ status: false, message: 'Aadhaar number is required.' });
+      }
+      if (!isValidAadhaar(aadhaar_number)) {
+        return res.status(400).send({ status: false, message: 'Aadhaar number must be exactly 12 digits.' });
+      }
+
+      const quarterIdentity = normalizeQuarterIdentity({
+        loc_id: req.body.loc_id,
+        sec_id: req.body.sec_id,
+        qrtr_type: req.body.type,
+        qrtr_no: req.body.qrtr_no
+      });
+
+      if (!quarterIdentity.locId || !quarterIdentity.secId || !quarterIdentity.qrtrType || !quarterIdentity.qrtrNo) {
+        return res.status(400).send({
+          status: false,
+          message: 'Location, sector, quarter type, and quarter number are required.'
+        });
+      }
+
+      const [quarterDup, aadhaarCheck] = await Promise.all([
+        findQuarterDuplicate(
+          {
+            quarter: quarterModel,
+            quarterAllotment: quarterAllotmentModel,
+            application: applicationModel
+          },
+          quarterIdentity
+        ),
+        findAadhaarDuplicate(aadhaar_number)
+      ]);
+
+      if (quarterDup.exists) {
+        return res.status(400).send({
+          status: false,
+          message: `Duplicate quarter: same Location, Sector, Quarter Type, and Quarter No already exists in ${quarterDup.sourceLabel} (#${quarterDup.record.id}).`
+        });
+      }
+
+      if (aadhaarCheck.exists) {
+        return res.status(400).send({
+          status: false,
+          message: 'Aadhaar number is already registered.'
+        });
+      }
+
+      const dobResult = parseDob(req.body.dob, { required: true });
+      if (!dobResult.valid) {
+        return res.status(400).send({
+          status: false,
+          message: dobResult.message
+        });
+      }
+
+      const project = await quarterModel.create({
+        allottee_name: req.body.allottee_name,
+        aadhaar_number,
+        dob: dobResult.value,
+        designation: req.body.designation,
+        gMapLink: req.body.gMapLink,
+        qrtr_no: quarterIdentity.qrtrNo,
+        qrtr_type: quarterIdentity.qrtrType,
+        qrtr_longitude: req.body.qrtr_longitude,
+        qrtr_letitude: req.body.qrtr_letitude,
+        sectorId: quarterIdentity.secId,
+        locationId: quarterIdentity.locId,
+        departmentId: req.body.department_id,
+        status: "1",
+        allotment_order: req.file ? (req.file.filename || req.file.originalname) : null,
+      });
+
+      return res.status(200).send({
+        status: true,
+        message: "Quarter added successfully",
+        quarterId: project.id
+      });
+    } catch (err) {
+      return dbError(res, err);
+    }
   },
 
   updateQuarter(req, res) {
@@ -267,74 +353,96 @@ module.exports = {
     }
   },
 
-  updateQuarterData(req, res) {
-    const requestData = req.body;
+  async updateQuarterData(req, res) {
+    try {
+      const requestData = req.body;
+      const aadhaar_number = normalizeAadhaar(requestData.aadhaar_number);
 
-    // ✅ Common condition for duplicate check
-    const whereCondition = {
-      qrtr_no: requestData.qrtr_no,
-      sectorId: requestData.sec_id,
-      locationId: requestData.loc_id,
-      qrtr_type: requestData.qrtr_type,
-    };
-
-    // ✅ Check in quarters table (skip same record)
-    const quarterCheck = quarterModel.findOne({
-      where:
-      {
-        ...whereCondition,
-        status: 1,
-        id: { [Op.ne]: requestData.id }
+      if (!aadhaar_number) {
+        return res.status(400).send({ status: false, message: 'Aadhaar number is required.' });
       }
-    });
+      if (!isValidAadhaar(aadhaar_number)) {
+        return res.status(400).send({ status: false, message: 'Aadhaar number must be exactly 12 digits.' });
+      }
 
-    // ✅ Check in other two tables
-    const allotmentCheck = quarterAllotmentModel.findOne({ where: whereCondition });
-    const applicationCheck = applicationModel.findOne({ where: whereCondition });
-
-    // ✅ Run all checks
-    Promise.all([quarterCheck, allotmentCheck, applicationCheck])
-      .then(([existingQuarter, existingAllotment, existingApplication]) => {
-        if (existingQuarter || existingAllotment || existingApplication) {
-          return res.status(400).send({
-            status: false,
-            message: "Quarter with the same Quarter No, Sector, Location, and Quarter Type already exists."
-          });
-        }
-
-
-        const newData = {
-          allottee_name: requestData.allottee_name,
-          departmentId: requestData.department_id,
-          designation: requestData.designation,
-          gMapLink: requestData.gMapLink,
-          qrtr_no: requestData.qrtr_no,
-          qrtr_type: requestData.qrtr_type,
-          sectorId: requestData.sec_id,
-          locationId: requestData.loc_id,
-          qrtr_longitude: requestData.qrtr_longitude,
-          qrtr_letitude: requestData.qrtr_letitude,
-        };
-
-        // Return this promise to keep the chain clean
-        return quarterModel.update(newData, {
-          where: { id: requestData.id }
-        });
-      })
-      .then(updateResult => {
-        if (!updateResult) {
-          return; // In case the earlier branch already sent response
-        }
-
-        if (updateResult[0] === 0) {
-          return res.status(404).send({ status: false, message: 'Quarter not found or nothing changed.' });
-        }
-
-        return res.status(200).send({ status: true, message: 'Quarter updated successfully.' });
-      })
-      .catch(err => {
-        if (!res.headersSent) dbError(res, err);
+      const quarterIdentity = normalizeQuarterIdentity({
+        loc_id: requestData.loc_id,
+        sec_id: requestData.sec_id,
+        qrtr_type: requestData.qrtr_type,
+        qrtr_no: requestData.qrtr_no
       });
+
+      if (!quarterIdentity.locId || !quarterIdentity.secId || !quarterIdentity.qrtrType || !quarterIdentity.qrtrNo) {
+        return res.status(400).send({
+          status: false,
+          message: 'Location, sector, quarter type, and quarter number are required.'
+        });
+      }
+
+      const [quarterDup, aadhaarCheck] = await Promise.all([
+        findQuarterDuplicate(
+          {
+            quarter: quarterModel,
+            quarterAllotment: quarterAllotmentModel,
+            application: applicationModel
+          },
+          {
+            ...quarterIdentity,
+            excludeTable: 'data1',
+            excludeId: requestData.id
+          }
+        ),
+        findAadhaarDuplicate(aadhaar_number, { excludeQuarterId: requestData.id })
+      ]);
+
+      if (quarterDup.exists) {
+        return res.status(400).send({
+          status: false,
+          message: `Duplicate quarter: same Location, Sector, Quarter Type, and Quarter No already exists in ${quarterDup.sourceLabel} (#${quarterDup.record.id}).`
+        });
+      }
+
+      if (aadhaarCheck.exists) {
+        return res.status(400).send({
+          status: false,
+          message: "Aadhaar number is already registered."
+        });
+      }
+
+      const newData = {
+        allottee_name: requestData.allottee_name,
+        aadhaar_number,
+        departmentId: requestData.department_id,
+        designation: requestData.designation,
+        gMapLink: requestData.gMapLink,
+        qrtr_no: quarterIdentity.qrtrNo,
+        qrtr_type: quarterIdentity.qrtrType,
+        sectorId: quarterIdentity.secId,
+        locationId: quarterIdentity.locId,
+        qrtr_longitude: requestData.qrtr_longitude,
+        qrtr_letitude: requestData.qrtr_letitude,
+      };
+
+      if (requestData.dob !== undefined) {
+        const dobResult = parseDob(requestData.dob);
+        if (!dobResult.valid) {
+          return res.status(400).send({ status: false, message: dobResult.message });
+        }
+        newData.dob = dobResult.value;
+      }
+
+      const updateResult = await quarterModel.update(newData, {
+        where: { id: requestData.id }
+      });
+
+      if (updateResult[0] === 0) {
+        return res.status(404).send({ status: false, message: 'Quarter not found or nothing changed.' });
+      }
+
+      return res.status(200).send({ status: true, message: 'Quarter updated successfully.' });
+    } catch (err) {
+      if (!res.headersSent) return dbError(res, err);
+    }
   },
 
 

@@ -140,7 +140,7 @@ export class ApplyFormComponent implements OnInit{
    //for Annexure Card
    onFileSelectAnnexure(event:any) {
     console.log(event.target.files[0].size);
-    if (event.target.files.length > 0 && event.target.files[0].size < 512000 ) {
+    if (event.target.files.length > 0 && event.target.files[0].size <= 2 * 1024 * 1024) {
       
       this.uploadImageObject.annexure = event.target.files[0];
       
@@ -165,7 +165,7 @@ export class ApplyFormComponent implements OnInit{
       console.log("Choose", this.chooseFile);
       console.log("imgObject===", this.uploadImageObject);
     }else {
-      this.toastr.error('Image size should be less than 500kb','Error',{
+      this.toastr.error('Image size should be less than 2 MB','Error',{
         disableTimeOut:false
       });
     }

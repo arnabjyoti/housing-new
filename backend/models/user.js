@@ -11,6 +11,7 @@ module.exports = (sequelize, type) => {
         m_name: type.STRING,
         l_name: type.STRING,
         gender: type.STRING,
+        dob: { type: 'DATE', allowNull: true },
         email: type.STRING,
         phone_no: type.STRING,
         designation: type.STRING,
@@ -36,7 +37,10 @@ module.exports = (sequelize, type) => {
         sign: type.STRING,
         pan: type.STRING,
         adhar: type.STRING,
-        aadhaar_number: type.STRING,
+        aadhaar_number: {
+            type: type.STRING(20),
+            allowNull: true,
+        },
         identity: type.STRING,
         appointment: type.STRING,
         role: type.STRING,
@@ -46,7 +50,23 @@ module.exports = (sequelize, type) => {
         },
         rememberToken: type.STRING,
         accessKeyword: type.STRING,
-    }, {});
+    }, {
+        indexes: [
+            {
+                name: 'unique_users_aadhaar_number',
+                unique: true,
+                fields: ['aadhaar_number'],
+            },
+            {
+                name: 'idx_users_email',
+                fields: ['email'],
+            },
+            {
+                name: 'idx_users_phone_no',
+                fields: ['phone_no'],
+            },
+        ],
+    });
     users.associate = function(models) {
         // associations can be defined here
         users.belongsTo(models.department);

@@ -95,6 +95,10 @@
                     <label class="form-label font-weight-600">Designation <span class="text-danger">*</span></label>
                     <input type="text" class="form-control" placeholder="Designation" [(ngModel)]="data.designation">
                   </div>
+                  <div class="form-group col-md-6">
+                    <label class="form-label font-weight-600">Date of Birth <span class="text-danger">*</span></label>
+                    <input type="date" class="form-control" [(ngModel)]="data.dob">
+                  </div>
                 </div>
 
                 <div class="form-row">
@@ -222,7 +226,7 @@
                 <div class="form-row">
                   <!-- Location Dropdown -->
                   <div class="form-group col-md-6">
-                    <label class="form-label font-weight-600">Location Name:</label>
+                    <label class="form-label font-weight-600">Location Name: <span class="text-danger">*</span></label>
                     <select class="form-control" (change)="onLocationChange()" [(ngModel)]="data.loc_id">
                       <option [value]="data.loc_id"
                         *ngIf="data.loc_name && (!locationData || locationData.length === 0)">{{data.loc_name}}</option>
@@ -235,7 +239,7 @@
 
                   <!-- Sector Dropdown: Protected - Disabled if no Location -->
                   <div class="form-group col-md-6">
-                    <label class="form-label font-weight-600">Sector Name:</label>
+                    <label class="form-label font-weight-600">Sector Name: <span class="text-danger">*</span></label>
                     <select class="form-control" [disabled]="!data.loc_id" [(ngModel)]="data.sctr_id">
                       <option [value]="data.sctr_id" *ngIf="data.sctr_name && (!sectorData || sectorData.length === 0)">
                         {{data.sctr_name}}</option>

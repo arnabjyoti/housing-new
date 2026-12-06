@@ -1,4 +1,5 @@
 import { Component, OnInit } from '@angular/core';
+import { validateDobValue } from 'src/app/services/quarter-validation';
 import { ActivatedRoute, Router, RouterModule } from "@angular/router";
 import { ProfileService } from './profile.service';
 import { CommonModule, DatePipe } from '@angular/common';
@@ -35,6 +36,7 @@ export class ProfileComponent implements OnInit{
     id: '',
     f_name: "",
     l_name: "",
+    dob: "",
     departmentId: "",
     department_name: "",
     phone_no:"",
@@ -201,7 +203,7 @@ export class ProfileComponent implements OnInit{
           this.toastr.error(res.message || 'Failed to update profile', 'Error');
           return;
         }
-        this.authService.updateUserSession({ aadhaar_number: this.userData.aadhaar_number });
+        this.authService.updateUserSession({ aadhaar_number: this.userData.aadhaar_number, dob: this.userData.dob });
         this.toastr.success('Profile and Aadhaar number updated successfully!', 'Success');
         this.UserDetails();
         let ele: any = document.getElementById('userModalClose');
@@ -240,6 +242,12 @@ export class ProfileComponent implements OnInit{
       this.toastr.error('This Aadhaar number is already registered.', 'Already Registered');
       return false;
     }
+
+    const dobCheck = validateDobValue(this.userData.dob, true, this.toastr);
+    if (!dobCheck.valid) {
+      return false;
+    }
+    this.userData.dob = dobCheck.trimmedDob;
   if(this.userData.phone_no < 1000000000 || this.userData.phone_no > 9999999999){
     this.toastr.warning('Please type phone number & must be 10 digits','Warning',{
       disableTimeOut:false
@@ -359,7 +367,7 @@ export class ProfileComponent implements OnInit{
 
   onFileSelectedsign(event:any) {
     console.log("onFileSelected",event.target.files);
-    if (event.target.files.length > 0 && event.target.files[0].size < 204800) {
+    if (event.target.files.length > 0 && event.target.files[0].size <= 2 * 1024 * 1024) {
       this.uploadImageObject.sign = event.target.files[0];
 
       const file = event.target.files[0];
@@ -383,7 +391,7 @@ export class ProfileComponent implements OnInit{
       console.log("Choose", this.sign);
       console.log("imgObject===", this.uploadImageObject);
     }else {
-      this.toastr.error('Image size should be less than 200kb','Error',{
+      this.toastr.error('Image size should be less than 2 MB','Error',{
         disableTimeOut:false
       });
     }
@@ -429,7 +437,7 @@ export class ProfileComponent implements OnInit{
 
   onFileSelectedPhoto(event:any) {
     console.log("onFileSelected",event.target.files);
-    if (event.target.files.length > 0 && event.target.files[0].size < 204800) {
+    if (event.target.files.length > 0 && event.target.files[0].size <= 2 * 1024 * 1024) {
       this.uploadImageObject.photo = event.target.files[0];
 
       const file = event.target.files[0];
@@ -453,7 +461,7 @@ export class ProfileComponent implements OnInit{
       console.log("Choose", this.photo);
       console.log("imgObject===", this.uploadImageObject);
     }else {
-      this.toastr.error('Image size should be less than 200kb','Error',{
+      this.toastr.error('Image size should be less than 2 MB','Error',{
         disableTimeOut:false
       });
     }
@@ -463,7 +471,7 @@ export class ProfileComponent implements OnInit{
 
   onFileSelected(event:any) {
     console.log("onFileSelected",event.target.files);
-    if (event.target.files.length > 0 && event.target.files[0].size < 204800) {
+    if (event.target.files.length > 0 && event.target.files[0].size <= 2 * 1024 * 1024) {
       this.uploadImageObject.adhar = event.target.files[0];
 
       const file = event.target.files[0];
@@ -487,7 +495,7 @@ export class ProfileComponent implements OnInit{
       console.log("Choose", this.adhar);
       console.log("imgObject===", this.uploadImageObject);
     }else {
-      this.toastr.error('Image size should be less than 200kb','Error',{
+      this.toastr.error('Image size should be less than 2 MB','Error',{
         disableTimeOut:false
       });
     }
@@ -497,7 +505,7 @@ export class ProfileComponent implements OnInit{
 
   onFileSelectedId(event:any) {
     console.log("onFileSelectedId",event.target.files);
-    if (event.target.files.length > 0 && event.target.files[0].size < 204800) {
+    if (event.target.files.length > 0 && event.target.files[0].size <= 2 * 1024 * 1024) {
       this.uploadImageObject.idCard = event.target.files[0];
 
       const file = event.target.files[0];
@@ -521,7 +529,7 @@ export class ProfileComponent implements OnInit{
       console.log("Choose", this.idCard);
       console.log("imgObject===", this.uploadImageObject);
     }else {
-      this.toastr.error('Image size should be less than 200kb','Error',{
+      this.toastr.error('Image size should be less than 2 MB','Error',{
         disableTimeOut:false
       });
     }

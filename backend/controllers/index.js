@@ -14,6 +14,7 @@ const encroachmentController = require('./encroachmentController');
 const repairMaintainController = require('./repairMaintainController');
 const courtCasesController = require('./courtCasesController');
 const sendOTP = require('./sendOTP');
+const activityLogController = require('./activityLogController');
 
 module.exports = {
 	AuthController,
@@ -31,5 +32,6 @@ module.exports = {
 	encroachmentController,
 	repairMaintainController,
 	courtCasesController,
-	sendOTP
+	sendOTP,
+	activityLogController
 };

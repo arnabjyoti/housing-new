@@ -40,6 +40,7 @@ module.exports = {
 
       const applicationCount = await applicationModel.count({
         where: {
+          [Op.or]: [{ is_deleted: 'No' }, { is_deleted: null }],
           status: {
             [Op.in]: ["Apply", "Approved", "Verified", "Rejected"]
           }

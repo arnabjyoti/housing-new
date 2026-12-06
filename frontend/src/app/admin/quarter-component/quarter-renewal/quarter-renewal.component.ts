@@ -4,6 +4,8 @@ import { QuarterRenewalService } from './quarter-renewal.service';
 
 import { Component, EventEmitter, OnInit, Output, ViewChild } from '@angular/core';
 import { environment } from 'src/environments/environment';
+import { validateDobValue, validateQuarterFields } from 'src/app/services/quarter-validation';
+import { updateMatTableData } from 'src/app/services/table-filter';
 import { MatTableModule, MatTableDataSource } from '@angular/material/table';
 import { MatPaginator, MatPaginatorModule } from '@angular/material/paginator';
 import { MatButtonModule } from '@angular/material/button';
@@ -76,6 +78,7 @@ export class QuarterRenewalComponent implements OnInit {
     m_name: "",
     l_name: "",
     gender: "",
+    dob: "",
     email: "",
     phone_no: "",
     designation: "",
@@ -466,11 +469,7 @@ export class QuarterRenewalComponent implements OnInit {
 
       // this.departmentName = new MatTableDataSource(callback);
       this.apiResponse = this.data;
-      this.dataSource = new MatTableDataSource(this.data);
-      this.dataSource.paginator = this.paginator;
-      // console.log("paginator", this.paginator);
-
-      this.dataSource.sort = this.sort;
+      this.dataSource = updateMatTableData(this.dataSource, this.data, this.paginator, this.sort);
       // console.log("bbbbbbbbbb", this.regInput);
 
     });
@@ -478,39 +477,38 @@ export class QuarterRenewalComponent implements OnInit {
 
   FilterChange(data: Event) {
     const value = (data.target as HTMLInputElement).value;
-    this.dataSource.filter = value;
+    if (this.dataSource) {
+      this.dataSource.filter = value.trim().toLowerCase();
+      if (this.dataSource.paginator) {
+        this.dataSource.paginator.firstPage();
+      }
+    }
+  }
+
+  private applyTableFilters(): void {
+    const filteredData = (this.apiResponse || []).filter((item: any) => {
+      const matchLoc = !this.filter.loc_id || item.loc_id == this.filter.loc_id;
+      const matchSec = !this.filter.sec_id || item.sctr_id == this.filter.sec_id;
+      const matchType = !this.filter.type || item.qrtr_type === this.filter.type;
+      return matchLoc && matchSec && matchType;
+    });
+    this.dataSource = updateMatTableData(this.dataSource, filteredData, this.paginator, this.sort);
   }
 
   FilterChangeLocation($event: any) {
+    this.filter.sec_id = '';
+    this.filter.type = '';
     this.setLocation();
-    if (!this.filter.loc_id) {
-      this.dataSource = new MatTableDataSource(this.apiResponse);
-      this.dataSource.paginator = this.paginator;
-      this.dataSource.sort = this.sort;
-      return;
-    }
-    let filteredData = _.filter(this.apiResponse, (item) => {
-      return item.loc_id == this.filter.loc_id;
-    });
-    this.dataSource = new MatTableDataSource(filteredData);
-    this.dataSource.paginator = this.paginator;
-    this.dataSource.sort = this.sort;
+    this.applyTableFilters();
   }
 
   FilterChangeSector($event: any) {
-    let filteredData = _.filter(this.apiResponse, (item) => {
-      return item.sctr_id == this.filter.sec_id;
-    })
-    // console.log("hhhh", filteredData);
-    this.filter.type = "";
-    this.dataSource = new MatTableDataSource(filteredData);
+    this.filter.type = '';
+    this.applyTableFilters();
   }
+
   FilterChangeQrtrType($event: any) {
-    let filteredData = _.filter(this.apiResponse, (item) => {
-      return item.qrtr_type == this.filter.type && item.sctr_id == this.filter.sec_id && item.loc_id == this.filter.loc_id
-    })
-    // console.log("hhhh", filteredData);
-    this.dataSource = new MatTableDataSource(filteredData);
+    this.applyTableFilters();
   }
 
 
@@ -728,7 +726,7 @@ export class QuarterRenewalComponent implements OnInit {
 
   //for Annexure Card
   onFileSelectAnnexure(event: any) {
-    if (event.target.files.length > 0 && event.target.files[0].size < 204800) {
+    if (event.target.files.length > 0 && event.target.files[0].size <= 2 * 1024 * 1024) {
       this.uploadImageObject.annexure = event.target.files[0];
       const file = event.target.files[0];
       const fileName = file.name;
@@ -742,7 +740,7 @@ export class QuarterRenewalComponent implements OnInit {
         ? this.uploadImageObject.annexure["name"]
         : "Choose File";
     } else {
-      this.toastr.error('Image size should be less than 200kb', 'Error', {
+      this.toastr.error('Image size should be less than 2 MB', 'Error', {
         disableTimeOut: false
       });
     }
@@ -751,7 +749,7 @@ export class QuarterRenewalComponent implements OnInit {
 
   //for PAN Card
   onFileSelect(event: any) {
-    if (event.target.files.length > 0 && event.target.files[0].size < 204800) {
+    if (event.target.files.length > 0 && event.target.files[0].size <= 2 * 1024 * 1024) {
       this.uploadImageObject.pan = event.target.files[0];
       const file = event.target.files[0];
       const fileName = file.name;
@@ -765,7 +763,7 @@ export class QuarterRenewalComponent implements OnInit {
         ? this.uploadImageObject.pan["name"]
         : "Choose File";
     } else {
-      this.toastr.error('Image size should be less than 200kb', 'Error', {
+      this.toastr.error('Image size should be less than 2 MB', 'Error', {
         disableTimeOut: false
       });
     }
@@ -774,7 +772,7 @@ export class QuarterRenewalComponent implements OnInit {
 
 
   onFileSelected(event: any) {
-    if (event.target.files.length > 0 && event.target.files[0].size < 204800) {
+    if (event.target.files.length > 0 && event.target.files[0].size <= 2 * 1024 * 1024) {
       this.uploadImageObject.adhar = event.target.files[0];
       const file = event.target.files[0];
       const fileName = file.name;
@@ -788,7 +786,7 @@ export class QuarterRenewalComponent implements OnInit {
         ? this.uploadImageObject.adhar["name"]
         : "Choose File";
     } else {
-      this.toastr.error('Image size should be less than 200kb', 'Error', {
+      this.toastr.error('Image size should be less than 2 MB', 'Error', {
         disableTimeOut: false
       });
     }
@@ -796,7 +794,7 @@ export class QuarterRenewalComponent implements OnInit {
   };
 
   onFileSelectedPhoto(event: any) {
-    if (event.target.files.length > 0 && event.target.files[0].size < 204800) {
+    if (event.target.files.length > 0 && event.target.files[0].size <= 2 * 1024 * 1024) {
       this.uploadImageObject.photo = event.target.files[0];
       const file = event.target.files[0];
       const fileName = file.name;
@@ -812,7 +810,7 @@ export class QuarterRenewalComponent implements OnInit {
         ? this.uploadImageObject.photo["name"]
         : "Choose File";
     } else {
-      this.toastr.error('Image size should be less than 200kb', 'Error', {
+      this.toastr.error('Image size should be less than 2 MB', 'Error', {
         disableTimeOut: false
       });
     }
@@ -821,7 +819,7 @@ export class QuarterRenewalComponent implements OnInit {
 
 
   onFileSelectedsign(event: any) {
-    if (event.target.files.length > 0 && event.target.files[0].size < 204800) {
+    if (event.target.files.length > 0 && event.target.files[0].size <= 2 * 1024 * 1024) {
       this.uploadImageObject.sign = event.target.files[0];
       const file = event.target.files[0];
       const fileName = file.name;
@@ -836,7 +834,7 @@ export class QuarterRenewalComponent implements OnInit {
         ? this.uploadImageObject.sign["name"]
         : "Choose File";
     } else {
-      this.toastr.error('Image size should be less than 200kb', 'Error', {
+      this.toastr.error('Image size should be less than 2 MB', 'Error', {
         disableTimeOut: false
       });
     }
@@ -845,7 +843,7 @@ export class QuarterRenewalComponent implements OnInit {
 
 
   onFileSelectedId(event: any) {
-    if (event.target.files.length > 0 && event.target.files[0].size < 204800) {
+    if (event.target.files.length > 0 && event.target.files[0].size <= 2 * 1024 * 1024) {
       this.uploadImageObject.idCard = event.target.files[0];
       const file = event.target.files[0];
       const fileName = file.name;
@@ -859,7 +857,7 @@ export class QuarterRenewalComponent implements OnInit {
         ? this.uploadImageObject.idCard["name"]
         : "Choose File";
     } else {
-      this.toastr.error('Image size should be less than 200kb', 'Error', {
+      this.toastr.error('Image size should be less than 2 MB', 'Error', {
         disableTimeOut: false
       });
     }
@@ -1117,6 +1115,12 @@ export class QuarterRenewalComponent implements OnInit {
       return false;
     }
 
+    const dobCheck = validateDobValue(this.userCredentials.dob, true, this.toastr);
+    if (!dobCheck.valid) {
+      return false;
+    }
+    this.userCredentials.dob = dobCheck.trimmedDob;
+
     const aadhaar = this.userCredentials.aadhaar_number ? String(this.userCredentials.aadhaar_number).trim() : '';
     if (!aadhaar) {
       this.toastr.warning('Please enter 12-digit Aadhaar number.', 'Warning');
@@ -1237,10 +1241,14 @@ export class QuarterRenewalComponent implements OnInit {
   //for form submit temp part 2
 
   setRenewalLocation() {
+    this.regInput.sec_id = "";
+    this.regInput.type = "";
+    this.sectorData = [];
+    if (!this.regInput.loc_id) {
+      return;
+    }
     this.QuarterRenewalService.getSectorData(this.regInput.loc_id, (callback: any) => {
-      this.sectorData = callback;
-      this.regInput.sec_id = "";
-      this.regInput.type = "";
+      this.sectorData = Array.isArray(callback) ? callback : [];
     })
   }
 
@@ -1401,7 +1409,7 @@ export class QuarterRenewalComponent implements OnInit {
 
   //for allotment order
   onFileSelectOrder(event: any) {
-    if (event.target.files.length > 0 && event.target.files[0].size < 300000) {
+    if (event.target.files.length > 0 && event.target.files[0].size <= 2 * 1024 * 1024) {
       this.uploadImageObjectOrder.allot_order = event.target.files[0];
 
       const file = event.target.files[0];
@@ -1419,7 +1427,7 @@ export class QuarterRenewalComponent implements OnInit {
         ? this.uploadImageObjectOrder.allot_order["name"]
         : "Choose File";
     } else {
-      this.toastr.error('Image size should be less than 300kb', 'Error', {
+      this.toastr.error('Image size should be less than 2 MB', 'Error', {
         disableTimeOut: false
       });
     }
@@ -1467,7 +1475,7 @@ export class QuarterRenewalComponent implements OnInit {
 
   //for side 1
   onFileSideOne(event: any) {
-    if (event.target.files.length > 0 && event.target.files[0].size < 200000) {
+    if (event.target.files.length > 0 && event.target.files[0].size <= 2 * 1024 * 1024) {
       this.uploadImageObjectSide1.SideOne = event.target.files[0];
       const file = event.target.files[0];
       const fileName = file.name;
@@ -1484,7 +1492,7 @@ export class QuarterRenewalComponent implements OnInit {
         ? this.uploadImageObjectSide1.SideOne["name"]
         : "Choose File";
     } else {
-      this.toastr.error('Image size should be less than 200kb', 'Error', {
+      this.toastr.error('Image size should be less than 2 MB', 'Error', {
         disableTimeOut: false
       });
     }
@@ -1533,7 +1541,7 @@ export class QuarterRenewalComponent implements OnInit {
 
   //for side 2
   onFileSideTwo(event: any) {
-    if (event.target.files.length > 0 && event.target.files[0].size < 200000) {
+    if (event.target.files.length > 0 && event.target.files[0].size <= 2 * 1024 * 1024) {
       this.uploadImageObjectSide2.SideTwo = event.target.files[0];
       const file = event.target.files[0];
       const fileName = file.name;
@@ -1549,7 +1557,7 @@ export class QuarterRenewalComponent implements OnInit {
         ? this.uploadImageObjectSide2.SideTwo["name"]
         : "Choose File";
     } else {
-      this.toastr.error('Image size should be less than 200kb', 'Error', {
+      this.toastr.error('Image size should be less than 2 MB', 'Error', {
         disableTimeOut: false
       });
     }
@@ -1599,7 +1607,7 @@ export class QuarterRenewalComponent implements OnInit {
 
   //for side 3
   onFileSideThree(event: any) {
-    if (event.target.files.length > 0 && event.target.files[0].size < 200000) {
+    if (event.target.files.length > 0 && event.target.files[0].size <= 2 * 1024 * 1024) {
       this.uploadImageObjectSide3.SideThree = event.target.files[0];
       const file = event.target.files[0];
       const fileName = file.name;
@@ -1616,7 +1624,7 @@ export class QuarterRenewalComponent implements OnInit {
         ? this.uploadImageObjectSide3.SideThree["name"]
         : "Choose File";
     } else {
-      this.toastr.error('Image size should be less than 200kb', 'Error', {
+      this.toastr.error('Image size should be less than 2 MB', 'Error', {
         disableTimeOut: false
       });
     }
@@ -1665,7 +1673,7 @@ export class QuarterRenewalComponent implements OnInit {
 
   //for side 4
   onFileSideFour(event: any) {
-    if (event.target.files.length > 0 && event.target.files[0].size < 300000) {
+    if (event.target.files.length > 0 && event.target.files[0].size <= 2 * 1024 * 1024) {
       this.uploadImageObjectSide4.SideFour = event.target.files[0];
       const file = event.target.files[0];
       const fileName = file.name;
@@ -1682,7 +1690,7 @@ export class QuarterRenewalComponent implements OnInit {
         ? this.uploadImageObjectSide4.SideFour["name"]
         : "Choose File";
     } else {
-      this.toastr.error('Image size should be less than 300kb', 'Error', {
+      this.toastr.error('Image size should be less than 2 MB', 'Error', {
         disableTimeOut: false
       });
     }
@@ -1732,7 +1740,7 @@ export class QuarterRenewalComponent implements OnInit {
 
   //for side 4
   onFileSelectQtrExtnd(event: any) {
-    if (event.target.files.length > 0 && event.target.files[0].size < 300000) {
+    if (event.target.files.length > 0 && event.target.files[0].size <= 2 * 1024 * 1024) {
       this.uploadImageObjectExtnd.qtr_extnd_doc_label = event.target.files[0];
       const file = event.target.files[0];
       const fileName = file.name;
@@ -1749,7 +1757,7 @@ export class QuarterRenewalComponent implements OnInit {
         ? this.uploadImageObjectExtnd.qtr_extnd_doc_label["name"]
         : "Choose File";
     } else {
-      this.toastr.error('Image size should be less than 300kb', 'Error', {
+      this.toastr.error('Image size should be less than 2 MB', 'Error', {
         disableTimeOut: false
       });
     }
@@ -1798,30 +1806,20 @@ export class QuarterRenewalComponent implements OnInit {
 
 
   validateRenewalInputs = () => {
-    if (this.regInput.loc_id === '' || this.regInput.loc_id === null || this.regInput.loc_id === undefined) {
-      this.toastr.warning('Please select Location', 'Warning', {
-        disableTimeOut: false
-      });
+    const quarterValidation = validateQuarterFields(
+      {
+        loc_id: this.regInput.loc_id,
+        sec_id: this.regInput.sec_id,
+        qrtr_type: this.regInput.type,
+        qrtr_no: this.regInput.qrtr_no,
+        sectors: this.sectorData
+      },
+      this.toastr
+    );
+    if (!quarterValidation.valid) {
       return false;
     }
-    if (this.regInput.sec_id === '' || this.regInput.sec_id === null || this.regInput.sec_id === undefined) {
-      this.toastr.warning('Please select Sector', 'Warning', {
-        disableTimeOut: false
-      });
-      return false;
-    }
-    if (this.regInput.type === '' || this.regInput.type === null || this.regInput.type === undefined) {
-      this.toastr.warning('Please select quarter type', 'Warning', {
-        disableTimeOut: false
-      });
-      return false;
-    }
-    if (this.regInput.qrtr_no === '' || this.regInput.qrtr_no === null || this.regInput.qrtr_no === undefined) {
-      this.toastr.warning('Please type quarter number', 'Warning', {
-        disableTimeOut: false
-      });
-      return false;
-    }
+    this.regInput.qrtr_no = quarterValidation.trimmedQuarterNo;
     if (this.regInput.qrtr_letitude === '' || this.regInput.qrtr_letitude === null || this.regInput.qrtr_letitude === undefined) {
       this.toastr.warning('Please type quarter latitude', 'Warning', {
         disableTimeOut: false
@@ -2208,7 +2206,7 @@ export class QuarterRenewalComponent implements OnInit {
 
   //for upload_signed_copy
   onFileSelectSignedCopy(event: any) {
-    if (event.target.files.length > 0 && event.target.files[0].size < 204800) {
+    if (event.target.files.length > 0 && event.target.files[0].size <= 2 * 1024 * 1024) {
       this.uploadImageObject.upload_signed_copy = event.target.files[0];
       const file = event.target.files[0];
       const fileName = file.name;
@@ -2222,7 +2220,7 @@ export class QuarterRenewalComponent implements OnInit {
         ? this.uploadImageObject.upload_signed_copy["name"]
         : "Choose File";
     } else {
-      this.toastr.error('Image size should be less than 200kb', 'Error', {
+      this.toastr.error('Image size should be less than 2 MB', 'Error', {
         disableTimeOut: false
       });
     }

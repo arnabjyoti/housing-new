@@ -1,4 +1,5 @@
 import { Component, OnInit } from '@angular/core';
+import { validateDobValue } from 'src/app/services/quarter-validation';
 import { RegisterService } from "./register.service";
 import { ToastrService } from "ngx-toastr";
 import { Router, ActivatedRoute, Params, RouterModule } from "@angular/router";
@@ -37,6 +38,7 @@ export class RegisterComponent implements OnInit{
     m_name: "",
     l_name: "",
     gender: "",
+    dob: "",
     email:"",
     phone_no:"",
     designation: "",
@@ -328,7 +330,7 @@ verifyMobileOtpData() {
 
   //for Annexure Card
   onFileSelectAnnexure(event:any) {
-    if (event.target.files.length > 0 && event.target.files[0].size < 204800 ) {
+    if (event.target.files.length > 0 && event.target.files[0].size <= 2 * 1024 * 1024 ) {
       const file = event.target.files[0];
       const fileName = file.name;
       const fileExtension = fileName.split('.').pop().toLowerCase();
@@ -339,7 +341,7 @@ verifyMobileOtpData() {
       this.uploadImageObject.image = newFile;
       this.annexure = file.name;
     } else {
-      this.toastr.error('Image size should be less than 200kb','Error',{
+      this.toastr.error('Image size should be less than 2 MB','Error',{
         disableTimeOut:false
       });
     }
@@ -348,7 +350,7 @@ verifyMobileOtpData() {
 
   //for PAN Card
   onFileSelect(event:any) {
-    if (event.target.files.length > 0 && event.target.files[0].size < 204800 ) {
+    if (event.target.files.length > 0 && event.target.files[0].size <= 2 * 1024 * 1024 ) {
       const file = event.target.files[0];
       const fileName = file.name;
       const fileExtension = fileName.split('.').pop().toLowerCase();
@@ -359,7 +361,7 @@ verifyMobileOtpData() {
       this.uploadImageObject.image = newFile;
       this.pan = file.name;
     } else {
-      this.toastr.error('Image size should be less than 200kb','Error',{
+      this.toastr.error('Image size should be less than 2 MB','Error',{
         disableTimeOut:false
       });
     }
@@ -368,7 +370,7 @@ verifyMobileOtpData() {
 
   //for Adhar Card
   onFileSelected(event:any) {
-    if (event.target.files.length > 0 && event.target.files[0].size < 204800) {
+    if (event.target.files.length > 0 && event.target.files[0].size <= 2 * 1024 * 1024) {
       const file = event.target.files[0];
       const fileName = file.name;
       const fileExtension = fileName.split('.').pop().toLowerCase();
@@ -379,7 +381,7 @@ verifyMobileOtpData() {
       this.uploadImageObject.image = newFile;
       this.adhar = file.name;
     } else {
-      this.toastr.error('Image size should be less than 200kb','Error',{
+      this.toastr.error('Image size should be less than 2 MB','Error',{
         disableTimeOut:false
       });
     }
@@ -388,7 +390,7 @@ verifyMobileOtpData() {
 
   //for Photo
   onFileSelectedPhoto(event:any) {
-    if (event.target.files.length > 0 && event.target.files[0].size < 204800) {
+    if (event.target.files.length > 0 && event.target.files[0].size <= 2 * 1024 * 1024) {
       const file = event.target.files[0];
       const fileName = file.name;
       const fileExtension = fileName.split('.').pop().toLowerCase();
@@ -399,7 +401,7 @@ verifyMobileOtpData() {
       this.uploadImageObject.image = newFile;
       this.photo = file.name;
     } else {
-      this.toastr.error('Image size should be less than 200kb','Error',{
+      this.toastr.error('Image size should be less than 2 MB','Error',{
         disableTimeOut:false
       });
     }
@@ -408,7 +410,7 @@ verifyMobileOtpData() {
 
   //for Sign
   onFileSelectedsign(event:any) {
-    if (event.target.files.length > 0 && event.target.files[0].size < 204800) {
+    if (event.target.files.length > 0 && event.target.files[0].size <= 2 * 1024 * 1024) {
       const file = event.target.files[0];
       const fileName = file.name;
       const fileExtension = fileName.split('.').pop().toLowerCase();
@@ -419,7 +421,7 @@ verifyMobileOtpData() {
       this.uploadImageObject.image = newFile;
       this.sign = file.name;
     } else {
-      this.toastr.error('Image size should be less than 200kb','Error',{
+      this.toastr.error('Image size should be less than 2 MB','Error',{
         disableTimeOut:false
       });
     }
@@ -428,7 +430,7 @@ verifyMobileOtpData() {
 
   //for ID Card
   onFileSelectedId(event:any) {
-    if (event.target.files.length > 0 && event.target.files[0].size < 204800) {
+    if (event.target.files.length > 0 && event.target.files[0].size <= 2 * 1024 * 1024) {
       const file = event.target.files[0];
       const fileName = file.name;
       const fileExtension = fileName.split('.').pop().toLowerCase();
@@ -439,7 +441,7 @@ verifyMobileOtpData() {
       this.uploadImageObject.image = newFile;
       this.idCard = file.name;
     } else {
-      this.toastr.error('Image size should be less than 200kb','Error',{
+      this.toastr.error('Image size should be less than 2 MB','Error',{
         disableTimeOut:false
       });
     }
@@ -739,6 +741,12 @@ verifyMobileOtpData() {
       });
       return false;
     }
+
+    const dobCheck = validateDobValue(this.userCredentials.dob, true, this.toastr);
+    if (!dobCheck.valid) {
+      return false;
+    }
+    this.userCredentials.dob = dobCheck.trimmedDob;
 
     const aadhaar = this.userCredentials.aadhaar_number ? String(this.userCredentials.aadhaar_number).trim() : '';
     if (!aadhaar) {

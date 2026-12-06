@@ -25,6 +25,412 @@
   <!-- Main content -->
   <section class="content">
     <div class="container-fluid">
+      <!-- Duplicate Check Summary Cards -->
+      <div class="row mb-3">
+        <div class="col-md-4 mb-2">
+          <div class="card shadow-sm dup-summary-card mb-0"
+            [ngClass]="duplicateReport.aadhaar.groupCount > 0 ? 'dup-card-danger' : 'dup-card-ok'">
+            <div class="card-body d-flex align-items-center justify-content-between py-2 px-3">
+              <div>
+                <div class="dup-card-title">Same Aadhaar Number Check</div>
+                <div class="dup-card-count">
+                  <span *ngIf="!isDuplicatesLoading">
+                    {{ duplicateReport.aadhaar.groupCount }} Groups ({{ duplicateReport.aadhaar.rowCount }} Records)
+                  </span>
+                  <span *ngIf="isDuplicatesLoading" class="text-muted">Checking...</span>
+                </div>
+                <small class="text-muted d-block">
+                  Users: {{ duplicateReport.aadhaar.usersOnlyGroups }}
+                  &middot; Quarters: {{ duplicateReport.aadhaar.quartersOnlyGroups }}
+                  &middot; Cross-Table: {{ duplicateReport.aadhaar.crossTableGroups }}
+                </small>
+              </div>
+              <button type="button" class="btn btn-sm"
+                [ngClass]="showDuplicatesPanel && activeDuplicateTab === 'aadhaar' ? 'btn-primary' : 'btn-outline-primary'"
+                (click)="toggleDuplicatePanel('aadhaar')">
+                <i class="fas fa-list mr-1"></i>
+                {{ showDuplicatesPanel && activeDuplicateTab === 'aadhaar' ? 'Hide List' : 'View List' }}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-md-4 mb-2">
+          <div class="card shadow-sm dup-summary-card mb-0"
+            [ngClass]="duplicateReport.quarter.groupCount > 0 ? 'dup-card-warn' : 'dup-card-ok'">
+            <div class="card-body d-flex align-items-center justify-content-between py-2 px-3">
+              <div>
+                <div class="dup-card-title">Same Quarter (Location, Sector, Type, Qtr No)</div>
+                <div class="dup-card-count">
+                  <span *ngIf="!isDuplicatesLoading">
+                    {{ duplicateReport.quarter.groupCount }} Groups ({{ duplicateReport.quarter.rowCount }} Records)
+                  </span>
+                  <span *ngIf="isDuplicatesLoading" class="text-muted">Checking...</span>
+                </div>
+                <small class="text-muted d-block">
+                  Exact: {{ duplicateReport.quarter.exactGroupCount }}
+                  &middot; Space/Case: {{ duplicateReport.quarter.spacingOrCaseGroupCount }}
+                  &middot; Cross-Table: {{ duplicateReport.quarter.crossTableGroupCount }}
+                  <span *ngIf="duplicateReport.quarter.blankKeyRowCount > 0">
+                    ({{ duplicateReport.quarter.blankKeyRowCount }} blank-key excluded)
+                  </span>
+                </small>
+              </div>
+              <button type="button" class="btn btn-sm"
+                [ngClass]="showDuplicatesPanel && activeDuplicateTab === 'quarter' ? 'btn-warning' : 'btn-outline-warning text-dark'"
+                (click)="toggleDuplicatePanel('quarter')">
+                <i class="fas fa-list mr-1"></i>
+                {{ showDuplicatesPanel && activeDuplicateTab === 'quarter' ? 'Hide List' : 'View List' }}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-md-4 mb-2">
+          <div class="card shadow-sm dup-summary-card mb-0"
+            [ngClass]="duplicateReport.missingAadhaar.totalCount > 0 ? 'dup-card-info' : 'dup-card-ok'">
+            <div class="card-body d-flex align-items-center justify-content-between py-2 px-3">
+              <div>
+                <div class="dup-card-title">Without Aadhaar Entries</div>
+                <div class="dup-card-count">
+                  <span *ngIf="!isDuplicatesLoading">
+                    {{ duplicateReport.missingAadhaar.totalCount }} Records Missing Aadhaar
+                  </span>
+                  <span *ngIf="isDuplicatesLoading" class="text-muted">Checking...</span>
+                </div>
+                <small class="text-muted d-block">
+                  Quarter Master: {{ duplicateReport.missingAadhaar.quarterMasterCount }}
+                  &middot; Renewal: {{ duplicateReport.missingAadhaar.quarterRenewalCount }}
+                  &middot; Fresh: {{ duplicateReport.missingAadhaar.freshApplicationCount }}
+                </small>
+              </div>
+              <button type="button" class="btn btn-sm"
+                [ngClass]="showDuplicatesPanel && activeDuplicateTab === 'missing_aadhaar' ? 'btn-info' : 'btn-outline-info'"
+                (click)="toggleDuplicatePanel('missing_aadhaar')">
+                <i class="fas fa-id-card mr-1"></i>
+                {{ showDuplicatesPanel && activeDuplicateTab === 'missing_aadhaar' ? 'Hide List' : 'View & Insert' }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div *ngIf="duplicateLoadError" class="alert alert-warning py-2 px-3 mb-3">
+        {{ duplicateLoadError }}
+      </div>
+
+      <!-- Expandable Duplicate List Panel -->
+      <div class="card shadow-sm mb-3" *ngIf="showDuplicatesPanel">
+        <div class="card-header bg-white d-flex flex-wrap align-items-center justify-content-between py-2">
+          <div class="btn-group btn-group-sm" role="group">
+            <button type="button" class="btn"
+              [ngClass]="activeDuplicateTab === 'quarter' ? 'btn-primary' : 'btn-outline-secondary'"
+              (click)="switchDuplicateTab('quarter')">
+              Duplicate Quarters ({{ duplicateReport.quarter.groupCount }})
+            </button>
+            <button type="button" class="btn"
+              [ngClass]="activeDuplicateTab === 'aadhaar' ? 'btn-primary' : 'btn-outline-secondary'"
+              (click)="switchDuplicateTab('aadhaar')">
+              Duplicate Aadhaar ({{ duplicateReport.aadhaar.groupCount }})
+            </button>
+            <button type="button" class="btn"
+              [ngClass]="activeDuplicateTab === 'missing_aadhaar' ? 'btn-primary' : 'btn-outline-secondary'"
+              (click)="switchDuplicateTab('missing_aadhaar')">
+              Without Aadhaar ({{ duplicateReport.missingAadhaar.totalCount }})
+            </button>
+          </div>
+          <div>
+            <button type="button" class="btn btn-sm btn-outline-secondary mr-1" (click)="loadDuplicateReport()"
+              [disabled]="isDuplicatesLoading">
+              <i class="fas fa-sync-alt mr-1"></i> Refresh
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-dark" (click)="showDuplicatesPanel = false">
+              <i class="fas fa-times"></i> Close
+            </button>
+          </div>
+        </div>
+
+        <!-- Duplicate Quarters List -->
+        <div class="card-body p-3" *ngIf="activeDuplicateTab === 'quarter'">
+          <div class="d-flex flex-wrap align-items-center justify-content-between mb-2">
+            <div class="btn-group btn-group-sm mb-2">
+              <button type="button" class="btn"
+                [ngClass]="quarterDuplicateFilterMode === 'all' ? 'btn-dark' : 'btn-outline-secondary'"
+                (click)="setQuarterDuplicateMode('all')">
+                All ({{ duplicateReport.quarter.groupCount }})
+              </button>
+              <button type="button" class="btn"
+                [ngClass]="quarterDuplicateFilterMode === 'exact' ? 'btn-danger' : 'btn-outline-secondary'"
+                (click)="setQuarterDuplicateMode('exact')">
+                Exact Match ({{ duplicateReport.quarter.exactGroupCount }})
+              </button>
+              <button type="button" class="btn"
+                [ngClass]="quarterDuplicateFilterMode === 'spacing_or_case' ? 'btn-warning' : 'btn-outline-secondary'"
+                (click)="setQuarterDuplicateMode('spacing_or_case')">
+                Space/Case Diff ({{ duplicateReport.quarter.spacingOrCaseGroupCount }})
+              </button>
+              <button type="button" class="btn"
+                [ngClass]="quarterDuplicateFilterMode === 'cross_table' ? 'btn-info' : 'btn-outline-secondary'"
+                (click)="setQuarterDuplicateMode('cross_table')">
+                Cross-Table ({{ duplicateReport.quarter.crossTableGroupCount }})
+              </button>
+            </div>
+            <div class="dup-search-box mb-2">
+              <input type="text" class="form-control form-control-sm"
+                placeholder="Search location, sector, type, qtr no, allottee..."
+                [(ngModel)]="quarterDuplicateSearch" (input)="applyDuplicateListFilters()">
+            </div>
+          </div>
+
+          <div *ngIf="filteredQuarterDuplicateGroups.length === 0" class="alert alert-light border text-muted mb-0">
+            No matching duplicate quarter groups found.
+          </div>
+
+          <div class="table-responsive dup-table-scroll" *ngIf="filteredQuarterDuplicateGroups.length > 0">
+            <table class="table table-sm table-bordered table-hover mb-0 dup-list-table">
+              <thead class="thead-light">
+                <tr>
+                  <th class="text-center">#</th>
+                  <th>Location</th>
+                  <th>Sector</th>
+                  <th>Quarter Type</th>
+                  <th class="text-center">Qtr No</th>
+                  <th class="text-center">Count</th>
+                  <th>Match Type</th>
+                  <th>Matching Records</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let grp of filteredQuarterDuplicateGroups; let i = index">
+                  <td class="text-center align-middle">{{ i + 1 }}</td>
+                  <td class="align-middle">{{ grp.location_name }}</td>
+                  <td class="align-middle">{{ grp.sctor_name }}</td>
+                  <td class="align-middle">{{ grp.qrtr_type }}</td>
+                  <td class="text-center align-middle font-weight-bold">{{ grp.qrtr_no }}</td>
+                  <td class="text-center align-middle">
+                    <span class="badge badge-danger">{{ grp.count }}</span>
+                  </td>
+                  <td class="align-middle text-nowrap">
+                    <span class="badge" [ngClass]="grp.hasExactMatch ? 'badge-danger' : 'badge-warning text-dark'">
+                      {{ grp.hasExactMatch ? 'Exact Match' : 'Spacing / Case' }}
+                    </span>
+                    <span class="badge badge-info ml-1" *ngIf="grp.hasCrossTable">Cross-Table</span>
+                  </td>
+                  <td class="align-middle">
+                    <div *ngFor="let rec of grp.records" class="dup-record-item">
+                      <span class="badge badge-secondary mr-1">{{ getSourceLabel(rec.table_from, rec.sourceLabel) }} (ID {{ rec.id }})</span>
+                      <code class="dup-qtr-code mr-1"
+                        [ngClass]="rec.hasExtraSpaces ? 'dup-qtr-spaced' : ''"
+                        [title]="rec.hasExtraSpaces ? 'Contains extra leading/trailing spaces' : 'Quarter Number'">"{{ rec.qrtr_no }}"</code>
+                      <strong class="mr-1">{{ rec.allottee_name }}</strong>
+                      <small class="text-muted mr-2" *ngIf="rec.dept_name && rec.dept_name !== '-'">({{ rec.dept_name }})</small>
+                      <button type="button" class="btn btn-xs btn-outline-primary dup-view-btn"
+                        data-toggle="modal" data-target="#LocUpdate" (click)="openDuplicateRecord(rec)">
+                        <i class="fas fa-eye"></i> View
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Duplicate Aadhaar List -->
+        <div class="card-body p-3" *ngIf="activeDuplicateTab === 'aadhaar'">
+          <div *ngIf="duplicateReport.aadhaar.groupCount === 0" class="alert alert-success mb-0">
+            <i class="fas fa-check-circle mr-1"></i>
+            0 duplicate Aadhaar numbers found across Users and active Quarters.
+          </div>
+
+          <ng-container *ngIf="duplicateReport.aadhaar.groupCount > 0">
+            <div class="d-flex flex-wrap align-items-center justify-content-between mb-2">
+              <div class="form-inline mb-2">
+                <select class="form-control form-control-sm mr-2"
+                  [(ngModel)]="aadhaarDuplicateScopeFilter" (change)="applyDuplicateListFilters()">
+                  <option value="all">All Scopes ({{ duplicateReport.aadhaar.groupCount }})</option>
+                  <option value="users">Users Only ({{ duplicateReport.aadhaar.usersOnlyGroups }})</option>
+                  <option value="quarters">Quarters Only ({{ duplicateReport.aadhaar.quartersOnlyGroups }})</option>
+                  <option value="cross_table">Cross-Table ({{ duplicateReport.aadhaar.crossTableGroups }})</option>
+                </select>
+              </div>
+              <div class="dup-search-box mb-2">
+                <input type="text" class="form-control form-control-sm"
+                  placeholder="Search Aadhaar number, name, phone, location..."
+                  [(ngModel)]="aadhaarDuplicateSearch" (input)="applyDuplicateListFilters()">
+              </div>
+            </div>
+
+            <div *ngIf="filteredAadhaarDuplicateGroups.length === 0" class="alert alert-light border text-muted mb-0">
+              No matching duplicate Aadhaar records found.
+            </div>
+
+            <div class="table-responsive dup-table-scroll" *ngIf="filteredAadhaarDuplicateGroups.length > 0">
+              <table class="table table-sm table-bordered table-hover mb-0 dup-list-table">
+                <thead class="thead-light">
+                  <tr>
+                    <th class="text-center">#</th>
+                    <th>Aadhaar Number</th>
+                    <th>Scope</th>
+                    <th class="text-center">Count</th>
+                    <th>Matching Records</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr *ngFor="let grp of filteredAadhaarDuplicateGroups; let i = index">
+                    <td class="text-center align-middle">{{ i + 1 }}</td>
+                    <td class="align-middle font-weight-bold">{{ grp.aadhaar_number }}</td>
+                    <td class="align-middle">
+                      <span class="badge"
+                        [ngClass]="grp.scope === 'cross_table' ? 'badge-danger' : (grp.scope === 'quarters' ? 'badge-warning text-dark' : 'badge-info')">
+                        {{ grp.scope === 'cross_table' ? 'Cross-Table' : (grp.scope === 'quarters' ? 'Quarters' : 'Users') }}
+                      </span>
+                    </td>
+                    <td class="text-center align-middle">
+                      <span class="badge badge-danger">{{ grp.count }}</span>
+                    </td>
+                    <td class="align-middle">
+                      <div *ngFor="let rec of grp.records" class="dup-record-item">
+                        <span class="badge badge-secondary mr-1">{{ getSourceLabel(rec.table_from, rec.sourceLabel) }} (ID {{ rec.id }})</span>
+                        <strong class="mr-1">{{ rec.name }}</strong>
+                        <small class="text-muted" *ngIf="rec.source === 'users'">
+                          ({{ rec.phone_no }} &middot; {{ rec.email }})
+                        </small>
+                        <small class="text-muted" *ngIf="rec.source === 'quarters'">
+                          ({{ rec.location_name }} / {{ rec.sctor_name }} / {{ rec.qrtr_type }} / Qtr {{ rec.qrtr_no }})
+                        </small>
+                      </div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </ng-container>
+        </div>
+
+        <!-- Without Aadhaar Entries List -->
+        <div class="card-body p-3" *ngIf="activeDuplicateTab === 'missing_aadhaar'">
+          <div *ngIf="duplicateReport.missingAadhaar.totalCount === 0" class="alert alert-success mb-0">
+            <i class="fas fa-check-circle mr-1"></i>
+            All active quarter entries already have Aadhaar numbers.
+          </div>
+
+          <ng-container *ngIf="duplicateReport.missingAadhaar.totalCount > 0">
+            <div class="d-flex flex-wrap align-items-center justify-content-between mb-2">
+              <div class="d-flex flex-wrap align-items-center mb-2">
+                <select class="form-control form-control-sm mr-2 mb-1" style="width: auto;"
+                  [(ngModel)]="missingAadhaarSourceFilter" (change)="onMissingAadhaarFilterChange()">
+                  <option value="all">All Sources ({{ duplicateReport.missingAadhaar.totalCount }})</option>
+                  <option value="data1">Quarter Master ({{ duplicateReport.missingAadhaar.quarterMasterCount }})</option>
+                  <option value="data2">Quarter Renewal ({{ duplicateReport.missingAadhaar.quarterRenewalCount }})</option>
+                  <option value="data3">Fresh Application ({{ duplicateReport.missingAadhaar.freshApplicationCount }})</option>
+                </select>
+                <select class="form-control form-control-sm mr-2 mb-1" style="width: auto;"
+                  [(ngModel)]="missingAadhaarLocationFilter" (change)="onMissingAadhaarFilterChange()">
+                  <option value="">All Locations</option>
+                  <option *ngFor="let loc of locationData" [value]="loc.id">{{ loc.loc_name }}</option>
+                </select>
+              </div>
+              <div class="dup-search-box mb-2">
+                <input type="text" class="form-control form-control-sm"
+                  placeholder="Search allottee, location, sector, qtr no, dept, ID..."
+                  [(ngModel)]="missingAadhaarSearch" (input)="onMissingAadhaarFilterChange()">
+              </div>
+            </div>
+
+            <div *ngIf="filteredMissingAadhaarItems.length === 0" class="alert alert-light border text-muted mb-0">
+              No matching records without Aadhaar found.
+            </div>
+
+            <div class="table-responsive dup-table-scroll" *ngIf="filteredMissingAadhaarItems.length > 0">
+              <table class="table table-sm table-bordered table-hover mb-0 dup-list-table">
+                <thead class="thead-light">
+                  <tr>
+                    <th class="text-center">#</th>
+                    <th>Source</th>
+                    <th>Allottee &amp; Dept</th>
+                    <th>Quarter Details</th>
+                    <th style="min-width: 280px;">Insert Aadhaar (12 Digits)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr *ngFor="let item of pagedMissingAadhaarItems; let i = index">
+                    <td class="text-center align-middle">
+                      {{ (missingAadhaarPageIndex * missingAadhaarPageSize) + i + 1 }}
+                    </td>
+                    <td class="align-middle text-nowrap">
+                      <span class="badge badge-secondary">{{ item.sourceLabel }} (ID {{ item.id }})</span>
+                    </td>
+                    <td class="align-middle">
+                      <strong>{{ item.allottee_name }}</strong>
+                      <small class="text-muted d-block" *ngIf="item.dept_name && item.dept_name !== '-'">
+                        {{ item.dept_name }}<span *ngIf="item.designation && item.designation !== '-'"> &middot; {{ item.designation }}</span>
+                      </small>
+                    </td>
+                    <td class="align-middle">
+                      {{ item.location_name }} / {{ item.sctor_name }} / {{ item.qrtr_type || '-' }} / Qtr <strong>"{{ item.qrtr_no || '-' }}"</strong>
+                    </td>
+                    <td class="align-middle">
+                      <div *ngIf="item.canInsertAadhaar" class="d-flex align-items-center">
+                        <input type="text" class="form-control form-control-sm mr-2"
+                          maxlength="12" inputmode="numeric" placeholder="12-digit Aadhaar"
+                          [value]="missingAadhaarInputs[getMissingRowKey(item)] || ''"
+                          (input)="onMissingAadhaarInput(item, $event)"
+                          (blur)="verifyMissingAadhaar(item)">
+                        <button type="button" class="btn btn-sm btn-success text-nowrap mr-1"
+                          [disabled]="missingAadhaarSaving[getMissingRowKey(item)] || missingAadhaarDuplicateFlags[getMissingRowKey(item)]"
+                          (click)="saveMissingAadhaar(item)">
+                          <i class="fas fa-save mr-1"></i>
+                          {{ missingAadhaarSaving[getMissingRowKey(item)] ? 'Saving...' : 'Save' }}
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-primary text-nowrap"
+                          data-toggle="modal" data-target="#LocUpdate" (click)="openDuplicateRecord(item)">
+                          <i class="fas fa-eye"></i>
+                        </button>
+                      </div>
+                      <small class="text-danger d-block mt-1" *ngIf="missingAadhaarErrors[getMissingRowKey(item)]">
+                        {{ missingAadhaarErrors[getMissingRowKey(item)] }}
+                      </small>
+                      <small class="text-muted" *ngIf="!item.canInsertAadhaar">
+                        No linked user account to update Aadhaar.
+                      </small>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="d-flex flex-wrap align-items-center justify-content-between mt-2"
+              *ngIf="filteredMissingAadhaarItems.length > 0">
+              <small class="text-muted">
+                Showing {{ (missingAadhaarPageIndex * missingAadhaarPageSize) + 1 }} –
+                {{ ((missingAadhaarPageIndex + 1) * missingAadhaarPageSize) > filteredMissingAadhaarItems.length
+                  ? filteredMissingAadhaarItems.length
+                  : ((missingAadhaarPageIndex + 1) * missingAadhaarPageSize) }}
+                of {{ filteredMissingAadhaarItems.length }}
+              </small>
+              <div class="btn-group btn-group-sm">
+                <button type="button" class="btn btn-outline-secondary"
+                  [disabled]="missingAadhaarPageIndex === 0"
+                  (click)="setMissingAadhaarPage(0)">First</button>
+                <button type="button" class="btn btn-outline-secondary"
+                  [disabled]="missingAadhaarPageIndex === 0"
+                  (click)="setMissingAadhaarPage(missingAadhaarPageIndex - 1)">Prev</button>
+                <span class="btn btn-light disabled">
+                  Page {{ missingAadhaarPageIndex + 1 }} / {{ missingAadhaarTotalPages }}
+                </span>
+                <button type="button" class="btn btn-outline-secondary"
+                  [disabled]="missingAadhaarPageIndex + 1 >= missingAadhaarTotalPages"
+                  (click)="setMissingAadhaarPage(missingAadhaarPageIndex + 1)">Next</button>
+                <button type="button" class="btn btn-outline-secondary"
+                  [disabled]="missingAadhaarPageIndex + 1 >= missingAadhaarTotalPages"
+                  (click)="setMissingAadhaarPage(missingAadhaarTotalPages - 1)">Last</button>
+              </div>
+            </div>
+          </ng-container>
+        </div>
+      </div>
+
       <!-- Small boxes (Stat box) -->
       <div class="mat-elevation-z8">
         <div class="table-toolbar-filter">
@@ -51,7 +457,7 @@
             </div>
             <div class="filter-item">
               <select class="form-control" (change)="FilterChangeQrtrType($event)" [(ngModel)]="filter.type">
-                <option label="Select Type"></option>
+                <option value="">Select Type</option>
                 <option value="BACHELOR BARRACK">BACHELOR BARRACK</option>
                 <option value="TYPE I">TYPE I</option>
                 <option value="TYPE II">TYPE II</option>
@@ -76,7 +482,7 @@
             </div>
             <div class="filter-item">
               <select class="form-control" (change)="FilterChangeDepartment($event)" [(ngModel)]="filter.dept_id">
-                <option label="Select Department"></option>
+                <option value="">Select Department</option>
                 <option *ngFor="let data of departmentName" [value]="data.id">{{data.dept_name}}</option>
               </select>
             </div>
@@ -191,27 +597,43 @@
             <div class="form-row">
 
               <div class="form-group col-md-6" *ngIf="showButton">
-                <label for="inputEmail4">Allottee Name:</label>
+                <label for="inputEmail4">Allottee Name: <span class="text-danger">*</span></label>
                 <input type="text" class="form-control" id="inputEmail4" placeholder="Allottee Name"
                   [(ngModel)]="qtr.allottee_name">
               </div>
 
               <div class="form-group col-md-6" *ngIf="showButton">
-                <label for="inputEmail4">Designation:</label>
+                <label for="addAadhaar">Aadhaar Number: <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" id="addAadhaar" name="addAadhaar" maxlength="12"
+                  inputmode="numeric" placeholder="12-digit Aadhaar Number"
+                  [(ngModel)]="qtr.aadhaar_number"
+                  (input)="onAadhaarInput($event, 'add')"
+                  (blur)="checkAadhaarUnique('add')">
+                <small class="text-danger" *ngIf="aadhaarError">{{aadhaarError}}</small>
+              </div>
+
+              <div class="form-group col-md-6" *ngIf="showButton">
+                <label for="addDob">Date of Birth: <span class="text-danger">*</span></label>
+                <input type="date" class="form-control" id="addDob" name="addDob"
+                  [(ngModel)]="qtr.dob">
+              </div>
+
+              <div class="form-group col-md-6" *ngIf="showButton">
+                <label for="inputEmail4">Designation: <span class="text-danger">*</span></label>
                 <input type="text" class="form-control" id="inputEmail4" placeholder="Designation"
                   [(ngModel)]="qtr.designation">
               </div>
 
               <div class="form-group col-md-6" *ngIf="showButton">
-                <label for="inputEmail4">Department:</label>
+                <label for="inputEmail4">Department: <span class="text-danger">*</span></label>
                 <select class="form-control" id="exampleFormControlSelect1" [(ngModel)]="qtr.department_id">
-                  <option label="Select Department"></option>
+                  <option value="">Select Department</option>
                   <option *ngFor="let data of departmentName" [value]="data.id">{{data.dept_name}}</option>
                 </select>
               </div>
 
               <div class="form-group col-md-6" *ngIf="showButton">
-                <label for="inputEmail4">Location Name:</label>
+                <label for="inputEmail4">Location Name: <span class="text-danger">*</span></label>
                 <select class="form-control" (change)="setQuarterLocation()" [(ngModel)]="qtr.loc_id">
                   <option value="">Select Location</option>
                   <option *ngFor="let loc of locationData;" value="{{loc.id}}">
@@ -221,8 +643,8 @@
               </div>
 
               <div class="form-group col-md-6" *ngIf="showButton">
-                <label for="inputEmail4">Sector Name:</label>
-                <select class="form-control" [(ngModel)]="qtr.sec_id">
+                <label for="inputEmail4">Sector Name: <span class="text-danger">*</span></label>
+                <select class="form-control" (change)="checkQuarterDuplicate('add')" [(ngModel)]="qtr.sec_id">
                   <option value="">Select Sector</option>
                   <option *ngFor="let sctr of sectorData;" value="{{sctr.id}}">
                     {{sctr.sctr_name}}
@@ -231,9 +653,9 @@
               </div>
 
               <div class="form-group col-md-6" *ngIf="showButton">
-                <label for="inputEmail4">Quarter Type:</label>
-                <select class="form-control" [(ngModel)]="qtr.type">
-                  <option label="Select Quarter Type"></option>
+                <label for="inputEmail4">Quarter Type: <span class="text-danger">*</span></label>
+                <select class="form-control" (change)="checkQuarterDuplicate('add')" [(ngModel)]="qtr.type">
+                  <option value="">Select Quarter Type</option>
                   <option value="BACHELOR BARRACK">BACHELOR BARRACK</option>
                   <option value="TYPE I">TYPE I</option>
                   <option value="TYPE II">TYPE II</option>
@@ -259,9 +681,12 @@
 
 
               <div class="form-group col-md-6" *ngIf="showButton">
-                <label for="inputEmail4">Quarter Number:</label>
+                <label for="inputEmail4">Quarter Number: <span class="text-danger">*</span></label>
                 <input type="text" class="form-control" id="inputEmail4" placeholder=" Quarter Number"
-                  [(ngModel)]="qtr.qrtr_no">
+                  [(ngModel)]="qtr.qrtr_no"
+                  (input)="checkQuarterDuplicate('add')"
+                  (blur)="checkQuarterDuplicate('add')">
+                <small class="text-danger" *ngIf="duplicateQuarterError">{{duplicateQuarterError}}</small>
               </div>
 
               <div class="form-group col-md-6" *ngIf="showButton">
@@ -374,9 +799,18 @@
 
 
 
+          <div class="form-group row" *ngIf="showButton && duplicateQuarterError">
+            <div class="col-sm-12">
+              <div class="alert alert-danger py-2 px-3 mb-0">
+                <i class="fas fa-exclamation-triangle mr-1"></i> {{ duplicateQuarterError }}
+              </div>
+            </div>
+          </div>
+
           <div class="form-group row">
             <div class="col-sm-12" *ngIf="showButton">
-              <button type="submit" (click)="save()" class="btn btn-block btn-primary">Sumbit</button>
+              <button type="submit" (click)="save()" [disabled]="isDuplicateQuarterExist || isAadhaarExist"
+                class="btn btn-block btn-primary">Sumbit</button>
             </div>
             <div class="col-sm-12 text-center text-danger" *ngIf="hideForm">
               Quarter already added
@@ -409,6 +843,18 @@
               <div class="col-sm-4"><b>Allottee Name</b></div>
               <div class="col-sm-8">
                 : {{selectedQuarter.allottee_name}}
+              </div>
+            </div>
+            <div class="form-group row" *ngIf="selectedQuarter.table_from == 'data1' || selectedQuarter.aadhaar_number">
+              <div class="col-sm-4"><b>Aadhaar Number</b></div>
+              <div class="col-sm-8">
+                : {{selectedQuarter.aadhaar_number || '-'}}
+              </div>
+            </div>
+            <div class="form-group row">
+              <div class="col-sm-4"><b>Date of Birth <span class="text-danger">*</span></b></div>
+              <div class="col-sm-8">
+                : {{ selectedQuarter.dob ? (selectedQuarter.dob | date:'dd-MM-yyyy') : '-' }}
               </div>
             </div>
             <div class="form-group row">
@@ -554,15 +1000,34 @@
           </div>
           <div *ngIf="isEditing">
             <div class="form-group row">
-              <div class="col-sm-4"><b>Allottee Name</b></div>
+              <div class="col-sm-4"><b>Allottee Name <span class="text-danger">*</span></b></div>
               <div class="col-sm-8">
                 <input type="text" class="form-control" [(ngModel)]="selectedQuarter.allottee_name"
                   name="allottee_name">
               </div>
             </div>
 
+            <div class="form-group row" *ngIf="selectedQuarter.table_from == 'data1'">
+              <div class="col-sm-4"><b>Aadhaar Number <span class="text-danger">*</span></b></div>
+              <div class="col-sm-8">
+                <input type="text" class="form-control" maxlength="12" inputmode="numeric"
+                  placeholder="12-digit Aadhaar Number"
+                  [(ngModel)]="selectedQuarter.aadhaar_number" name="edit_aadhaar_number"
+                  (input)="onAadhaarInput($event, 'edit')"
+                  (blur)="checkAadhaarUnique('edit')">
+                <small class="text-danger" *ngIf="editAadhaarError">{{editAadhaarError}}</small>
+              </div>
+            </div>
+
+            <div class="form-group row" *ngIf="selectedQuarter.table_from == 'data1'">
+              <div class="col-sm-4"><b>Date of Birth <span class="text-danger">*</span></b></div>
+              <div class="col-sm-8">
+                <input type="date" class="form-control" [(ngModel)]="selectedQuarter.dob" name="edit_dob">
+              </div>
+            </div>
+
             <div class="form-group row">
-              <div class="col-sm-4"><b>Department Name</b></div>
+              <div class="col-sm-4"><b>Department Name <span class="text-danger">*</span></b></div>
               <div class="col-sm-8">
                 <!-- <input type="text" class="form-control" [(ngModel)]="selectedQuarter.dept_name" name="dept_name"> -->
                 <select class="form-control" name="dept_name" [(ngModel)]="selectedQuarter.department_id">
@@ -572,7 +1037,7 @@
             </div>
 
             <div class="form-group row">
-              <div class="col-sm-4"><b>Designation</b></div>
+              <div class="col-sm-4"><b>Designation <span class="text-danger">*</span></b></div>
               <div class="col-sm-8">
                 <input type="text" class="form-control" [(ngModel)]="selectedQuarter.designation" name="designation">
               </div>
@@ -598,7 +1063,7 @@
             </div> -->
 
             <div class="form-group row">
-              <div class="col-sm-4"><b>Location Name</b></div>
+              <div class="col-sm-4"><b>Location Name <span class="text-danger">*</span></b></div>
               <div class="col-sm-8">
                 <select class="form-control" (change)="setQuarterLocationUpdate()" [(ngModel)]="selectedQuarter.loc_id"
                   name="location_name">
@@ -608,9 +1073,10 @@
             </div>
 
             <div class="form-group row">
-              <div class="col-sm-4"><b>Sector Name</b></div>
+              <div class="col-sm-4"><b>Sector Name <span class="text-danger">*</span></b></div>
               <div class="col-sm-8">
-                <select class="form-control" [(ngModel)]="selectedQuarter.sec_id" name="sector_name">
+                <select class="form-control" (change)="checkQuarterDuplicate('edit')" [(ngModel)]="selectedQuarter.sec_id" name="sector_name">
+                  <option value="">Select Sector</option>
                   <option *ngFor="let sctr of filteredSectors" [ngValue]="sctr.id">
                     {{ sctr.sctr_name }}
                   </option>
@@ -622,16 +1088,18 @@
 
 
             <div class="form-group row">
-              <div class="col-sm-4"><b>Quarter Number</b></div>
+              <div class="col-sm-4"><b>Quarter Number <span class="text-danger">*</span></b></div>
               <div class="col-sm-8">
-                <input type="text" class="form-control" [(ngModel)]="selectedQuarter.qrtr_no" name="qrtr_no">
+                <input type="text" class="form-control" [(ngModel)]="selectedQuarter.qrtr_no" name="qrtr_no"
+                  (input)="checkQuarterDuplicate('edit')" (blur)="checkQuarterDuplicate('edit')">
+                <small class="text-danger" *ngIf="editDuplicateQuarterError">{{editDuplicateQuarterError}}</small>
               </div>
             </div>
 
             <div class="form-group row">
-              <div class="col-sm-4"><b>Quarter Type</b></div>
+              <div class="col-sm-4"><b>Quarter Type <span class="text-danger">*</span></b></div>
               <div class="col-sm-8">
-                <select class="form-control" name="qrtr_type" [(ngModel)]="selectedQuarter.qrtr_type">
+                <select class="form-control" name="qrtr_type" (change)="checkQuarterDuplicate('edit')" [(ngModel)]="selectedQuarter.qrtr_type">
                   <option value="BACHELOR BARRACK">BACHELOR BARRACK</option>
                   <option value="TYPE I">TYPE I</option>
                   <option value="TYPE II">TYPE II</option>
@@ -788,19 +1256,30 @@
             </div>
 
 
+            <div class="form-group row" *ngIf="editDuplicateQuarterError">
+              <div class="col-sm-12">
+                <div class="alert alert-danger py-2 px-3 mb-0">
+                  <i class="fas fa-exclamation-triangle mr-1"></i> {{ editDuplicateQuarterError }}
+                </div>
+              </div>
+            </div>
+
             <div class="form-group row">
               <div class="col-sm-12" *ngIf="selectedQuarter.table_from == 'data1'"> <!--this is not in use -->
-                <button type="button" (click)="updateQuarter()" class="btn btn-success btn-block">
+                <button type="button" (click)="updateQuarter()"
+                  [disabled]="isEditDuplicateQuarterExist || isEditAadhaarExist" class="btn btn-success btn-block">
                   <i class="fas fa-save"></i> Update quarter
                 </button>
               </div>
               <div class="col-sm-12" *ngIf="selectedQuarter.table_from == 'data2'">
-                <button type="button" (click)="updateQuarterAllotment()" class="btn btn-success btn-block">
+                <button type="button" (click)="updateQuarterAllotment()"
+                  [disabled]="isEditDuplicateQuarterExist" class="btn btn-success btn-block">
                   <i class="fas fa-save"></i> Update
                 </button>
               </div>
               <div class="col-sm-12" *ngIf="selectedQuarter.status_type == 'Fresh'">
-                <button type="button" (click)="updateFreshQuarter()" class="btn btn-success btn-block">
+                <button type="button" (click)="updateFreshQuarter()"
+                  [disabled]="isEditDuplicateQuarterExist" class="btn btn-success btn-block">
                   <i class="fas fa-save"></i> Update details
                 </button>
               </div>

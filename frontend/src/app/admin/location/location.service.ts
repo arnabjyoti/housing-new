@@ -14,12 +14,12 @@ export class LocationService {
     private http: HttpClient,
     private toastr: ToastrService
   ) { }
-  getLocation(req:any, callback:any) {
+  getLocation(req: any, callback: any) {
     const ENDPOINT = `${environment.BASE_URL}/api/getLocation`;
     const requestOptions = {
       headers: this.headers,
       method: 'post'
-    };console.log("mmmmmmmmmmm",requestOptions);
+    }; console.log("mmmmmmmmmmm", requestOptions);
     this.http.get(ENDPOINT, requestOptions).subscribe(
       (response) => {
         console.log('Success');
@@ -34,15 +34,15 @@ export class LocationService {
     );
   }
 
-  addLocation(req:any, callback:any){
+  addLocation(req: any, callback: any) {
     const ENDPOINT = `${environment.BASE_URL}/api/addLocation`;
     const requestOptions = {
       headers: this.appService.headers,
       method: "post",
       requestObject: req
-      
-      
-    };console.log("mmmmmmmmmmm",requestOptions);
+
+
+    }; console.log("mmmmmmmmmmm", requestOptions);
     this.http.post(ENDPOINT, requestOptions)
       .subscribe(
         (response) => {
@@ -62,7 +62,7 @@ export class LocationService {
         });
   }
 
-  updateLocation(req:any, callback:any){
+  updateLocation(req: any, callback: any) {
     const ENDPOINT = `${environment.BASE_URL}/api/updateLocation`;
     const requestOptions = {
       headers: this.appService.headers,
@@ -88,7 +88,7 @@ export class LocationService {
         });
   }
 
-  deleteLocation(id: any, callback: any){
+  deleteLocation(id: any, callback: any) {
     const ENDPOINT = `${environment.BASE_URL}/api/deleteLocation`;
     const requestOptions = {
       headers: this.appService.headers,

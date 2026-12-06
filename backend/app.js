@@ -29,6 +29,7 @@ app.use(bodyParser.urlencoded({ extended: false }));
 
 // Models
 var Models = require('./models');
+const { createActivityLoggerMiddleware } = require('./helpers/activityLogger');
 // Sync Database
 Models.sequelize
 	.sync()
@@ -56,6 +57,7 @@ var options = {
 };
 // Setup a default catch-all route that sends back a welcome message in JSON format.
 app.use(cors());
+app.use(createActivityLoggerMiddleware(Models));
 require('./routes')(app);
 const port = parseInt(process.env.PORT, 10) || 8800;
 app.set('port', port);

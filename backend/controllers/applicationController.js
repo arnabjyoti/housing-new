@@ -15,6 +15,7 @@ const env = process.env.NODE_ENV || 'production';
 const config = require(path.join(__dirname, '/../config/config.json'))[env];
 
 const { createUploadConfig, createEntityDirectory } = require('../helpers/fileUploadHelper');
+const { normalizeQuarterIdentity, findQuarterDuplicate } = require('../helpers/quarterDuplicatesHelper');
 
 // ─── Multer config ────────────────────────────────────────────────────────────
 const upload_config = createUploadConfig({
@@ -62,14 +63,22 @@ module.exports = {
   // ── Counts (properly wrapped async) ──────────────────────────────────────
   async quarterAllocationCount(req, res) {
     try {
-      const statusPending = { [Op.or]: [{ status: 'Apply' }, { status: 'Verified' }] };
+      const activeApplicationWhere = { [Op.or]: [{ is_deleted: 'No' }, { is_deleted: null }] };
       const [allocationTotal, allocationPending, allocationRejected, allocationApproved] = await Promise.all([
         applicationModel.count({
-          where: { [Op.or]: [{ status: 'Apply' }, { status: 'Approved' }, { status: 'Verified' }, { status: 'Rejected' }] }
+          where: {
+            ...activeApplicationWhere,
+            status: { [Op.in]: ['Apply', 'Approved', 'Verified', 'Rejected'] }
+          }
         }),
-        applicationModel.count({ where: statusPending }),
-        applicationModel.count({ where: { status: 'Rejected' } }),
-        applicationModel.count({ where: { status: 'Approved' } })
+        applicationModel.count({
+          where: {
+            ...activeApplicationWhere,
+            status: { [Op.in]: ['Apply', 'Verified'] }
+          }
+        }),
+        applicationModel.count({ where: { ...activeApplicationWhere, status: 'Rejected' } }),
+        applicationModel.count({ where: { ...activeApplicationWhere, status: 'Approved' } })
       ]);
       return res.status(200).send({ allocationTotal, allocationPending, allocationRejected, allocationApproved });
     } catch (err) {
@@ -107,6 +116,9 @@ module.exports = {
     return applicationModel
       .findAll({
         raw: true,
+        where: {
+          [Op.or]: [{ is_deleted: 'No' }, { is_deleted: null }]
+        },
         include: [
           { model: usersModel, required: false },
           { model: departmentModel, required: false }
@@ -183,7 +195,7 @@ module.exports = {
           {
             model: usersModel,
             required: false,
-            attributes: ['id', 'f_name', 'l_name', 'designation', 'civic_charge'],
+            attributes: ['id', 'f_name', 'l_name', 'designation', 'civic_charge', 'dob', 'aadhaar_number'],
             include: [{ model: departmentModel, required: false, attributes: ['dept_name'] }]
           },
           { model: sectorModel, required: false, attributes: ['sctr_name', 'id'] },
@@ -201,42 +213,60 @@ module.exports = {
   },
 
   // ── Update fresh quarter (duplicate check) ────────────────────────────────
-  updateFreshQuarter(req, res) {
-    const requestData = req.body;
-    const whereCondition = {
-      qrtr_no: requestData.qrtr_no,
-      sectorId: requestData.sec_id,
-      locationId: requestData.loc_id,
-      qrtr_type: requestData.qrtr_type
-    };
-
-    Promise.all([
-      quarterModel.findOne({ where: { ...whereCondition, status: 1 } }),
-      quarterAllotmentModel.findOne({ where: whereCondition }),
-      applicationModel.findOne({ where: { ...whereCondition, id: { [Op.ne]: requestData.id } } })
-    ])
-      .then(([existingQuarter, existingAllotment, existingApplication]) => {
-        if (existingQuarter || existingAllotment || existingApplication) {
-          return res.status(400).send({
-            status: false,
-            message: 'Quarter with the same Quarter No, Sector, Location, and Quarter Type already exists.'
-          });
-        }
-        return applicationModel.update(
-          { qrtr_no: requestData.qrtr_no, qrtr_type: requestData.qrtr_type, sectorId: requestData.sec_id, locationId: requestData.loc_id },
-          { where: { id: requestData.id } }
-        );
-      })
-      .then(updateResult => {
-        if (!updateResult) return;
-        if (updateResult[0] === 0) {
-          return res.status(404).send({ status: false, message: 'Quarter not found or nothing changed.' });
-        }
-        return res.status(200).send({ status: true, message: 'Quarter updated successfully.' });
-      })
-      .catch(err => {
-        if (!res.headersSent) dbError(res, err);
+  async updateFreshQuarter(req, res) {
+    try {
+      const requestData = req.body;
+      const quarterIdentity = normalizeQuarterIdentity({
+        loc_id: requestData.loc_id,
+        sec_id: requestData.sec_id,
+        qrtr_type: requestData.qrtr_type,
+        qrtr_no: requestData.qrtr_no
       });
+
+      if (!quarterIdentity.locId || !quarterIdentity.secId || !quarterIdentity.qrtrType || !quarterIdentity.qrtrNo) {
+        return res.status(400).send({
+          status: false,
+          message: 'Location, sector, quarter type, and quarter number are required.'
+        });
+      }
+
+      const quarterDup = await findQuarterDuplicate(
+        {
+          quarter: quarterModel,
+          quarterAllotment: quarterAllotmentModel,
+          application: applicationModel
+        },
+        {
+          ...quarterIdentity,
+          excludeTable: 'data3',
+          excludeId: requestData.id
+        }
+      );
+
+      if (quarterDup.exists) {
+        return res.status(400).send({
+          status: false,
+          message: `Duplicate quarter: same Location, Sector, Quarter Type, and Quarter No already exists in ${quarterDup.sourceLabel} (#${quarterDup.record.id}).`
+        });
+      }
+
+      const updateResult = await applicationModel.update(
+        {
+          qrtr_no: quarterIdentity.qrtrNo,
+          qrtr_type: quarterIdentity.qrtrType,
+          sectorId: quarterIdentity.secId,
+          locationId: quarterIdentity.locId
+        },
+        { where: { id: requestData.id } }
+      );
+
+      if (updateResult[0] === 0) {
+        return res.status(404).send({ status: false, message: 'Quarter not found or nothing changed.' });
+      }
+      return res.status(200).send({ status: true, message: 'Quarter updated successfully.' });
+    } catch (err) {
+      if (!res.headersSent) return dbError(res, err);
+    }
   },
 
   // ── Update allotted photo ─────────────────────────────────────────────────

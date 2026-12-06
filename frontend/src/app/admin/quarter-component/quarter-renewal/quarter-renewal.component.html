@@ -93,7 +93,7 @@
                         <div class="filter-item">
                             <select class="form-control" (change)="FilterChangeQrtrType($event)"
                                 [(ngModel)]="filter.type">
-                                <option label="Select Type"></option>
+                                <option value="">Select Type</option>
                                 <option value="BACHELOR BARRACK">BACHELOR BARRACK</option>
                                 <option value="TYPE I">TYPE I</option>
                                 <option value="TYPE II">TYPE II</option>
@@ -263,26 +263,26 @@
                                         <b>
                                             <p>Before register keep ready following documents-</p>
                                         </b>
-                                        <p>* AADHAR Card <small class="text-muted">(Max size 200kb,
+                                        <p>* AADHAR Card <small class="text-muted">(Max size 2 MB,
                                                 jpeg/jpg/png)</small>
                                         </p>
-                                        <p>* Applicant photo <small class="text-muted">(Max size 200kb,
+                                        <p>* Applicant photo <small class="text-muted">(Max size 2 MB,
                                                 jpeg/jpg/png)</small></p>
-                                        <p>* Applicant signature <small class="text-muted">(Max size 200kb,
+                                        <p>* Applicant signature <small class="text-muted">(Max size 2 MB,
                                                 jpeg/jpg/png)</small></p>
-                                        <p>* Identity card <small class="text-muted">(Max size 200kb,
+                                        <p>* Identity card <small class="text-muted">(Max size 2 MB,
                                                 jpeg/jpg/png)</small></p>
                                     </div>
                                     <div class="col-12" *ngIf="firstRegForm">
                                         <b>
                                             <p>Also, keep ready following documents for quarter renewal apply-</p>
                                         </b>
-                                        <p>* Old allotment Order <small class="text-muted">(Max size 300kb, pdf)</small>
+                                        <p>* Old allotment Order <small class="text-muted">(Max size 2 MB, pdf)</small>
                                         </p>
                                         <p>* Enclose the photographs of four sides of quarter <small
-                                                class="text-muted">(Max size 200kb, jpeg/jpg/png)</small></p>
+                                                class="text-muted">(Max size 2 MB, jpeg/jpg/png)</small></p>
                                         <p>* Upload extension document (If required) <small class="text-muted">(Max size
-                                                300kb, pdf)</small></p>
+                                                2 MB, pdf)</small></p>
                                     </div>
                                 </div>
                                 <div class="form-row" *ngIf="firstRegForm">
@@ -342,6 +342,10 @@
                                             <small class="text-danger font-weight-bold" *ngIf="aadhaarError">
                                                 <i class="fas fa-exclamation-circle"></i> {{aadhaarError}}
                                             </small>
+                                        </div>
+                                        <div class="form-group col-md-6">
+                                            <label>Date of Birth: <span class="text-danger">*</span></label>
+                                            <input type="date" class="form-control" [(ngModel)]="userCredentials.dob">
                                         </div>
                                     </div>
                                     <div class="form-row">
@@ -716,7 +720,7 @@
 
                                         <div class="form-row">
                                             <div class="form-group col-md-6">
-                                                <label for="inputEmail4">Location Name:</label>
+                                                <label for="inputEmail4">Location Name: <span class="text-danger">*</span></label>
                                                 <select class="form-control" (change)="setRenewalLocation()"
                                                     [(ngModel)]="regInput.loc_id">
                                                     <option value="">Select Location</option>
@@ -728,7 +732,7 @@
                                         </div>
                                         <div class="form-row">
                                             <div class="form-group col-md-6">
-                                                <label for="inputEmail4">Sector Name:</label>
+                                                <label for="inputEmail4">Sector Name: <span class="text-danger">*</span></label>
                                                 <select class="form-control" [(ngModel)]="regInput.sec_id">
                                                     <option value="">Select Sector</option>
                                                     <option *ngFor="let sctr of sectorData;" value="{{sctr.id}}">
@@ -739,7 +743,7 @@
                                         </div>
                                         <div class="form-row">
                                             <div class="form-group col-md-6">
-                                                <label for="inputEmail4">Quarter Type:</label>
+                                                <label for="inputEmail4">Quarter Type: <span class="text-danger">*</span></label>
                                                 <select class="form-control" [(ngModel)]="regInput.type">
                                                     <option value="">Select Type</option>
                                                     <option value="BACHELOR BARRACK">BACHELOR BARRACK</option>
@@ -768,14 +772,14 @@
                                         </div>
                                         <div class="form-row">
                                             <div class="form-group col-md-6">
-                                                <label for="inputEmail4">Quarter No.:</label>
+                                                <label for="inputEmail4">Quarter No.: <span class="text-danger">*</span></label>
                                                 <input type="text" class="form-control" id="inputEmail4"
                                                     placeholder="Quarter No." [(ngModel)]="regInput.qrtr_no">
                                             </div>
                                         </div>
                                         <div class="form-row">
                                             <div class="form-group col-md-6">
-                                                <label for="inputEmail4">Coordinates of quarter:</label>
+                                                <label for="inputEmail4">Coordinates of quarter: <span class="text-danger">*</span></label>
                                                 <input type="number" class="form-control" id="inputEmail4"
                                                     placeholder="Latitude of quarter"
                                                     [(ngModel)]="regInput.qrtr_letitude">
@@ -804,7 +808,7 @@
                                         </div>
                                         <div class="form-row">
                                             <div class="form-group col-md-6">
-                                                <label for="inputEmail4">Door & Window:</label>
+                                                <label for="inputEmail4">Door & Window: <span class="text-danger">*</span></label>
                                                 <select class="form-control" [(ngModel)]="regInput.d_w">
                                                     <option value="">Select Option</option>
                                                     <option value="Good">Good</option>
@@ -814,7 +818,7 @@
                                         </div>
                                         <div class="form-row">
                                             <div class="form-group col-md-6">
-                                                <label for="inputEmail4">Electrical Wiring:</label>
+                                                <label for="inputEmail4">Electrical Wiring: <span class="text-danger">*</span></label>
                                                 <select class="form-control" [(ngModel)]="regInput.e_w">
                                                     <option value="">Select Option</option>
                                                     <option value="Good">Good</option>
@@ -824,7 +828,7 @@
                                         </div>
                                         <div class="form-row">
                                             <div class="form-group col-md-6">
-                                                <label for="inputEmail4">Roof & Ceiling:</label>
+                                                <label for="inputEmail4">Roof & Ceiling: <span class="text-danger">*</span></label>
                                                 <select class="form-control" [(ngModel)]="regInput.r_c">
                                                     <option value="">Select Option</option>
                                                     <option value="Good">Good</option>
@@ -834,7 +838,7 @@
                                         </div>
                                         <div class="form-row">
                                             <div class="form-group col-md-6">
-                                                <label for="inputEmail4">Structure of quarter:</label>
+                                                <label for="inputEmail4">Structure of quarter: <span class="text-danger">*</span></label>
                                                 <select class="form-control" [(ngModel)]="regInput.s_q">
                                                     <option value="">Select Option</option>
                                                     <option value="Good">Good</option>
@@ -844,7 +848,7 @@
                                         </div>
                                         <div class="form-row">
                                             <div class="form-group col-md-6">
-                                                <label for="inputEmail4">Septic tank functioning:</label>
+                                                <label for="inputEmail4">Septic tank functioning: <span class="text-danger">*</span></label>
                                                 <select class="form-control" [(ngModel)]="regInput.s_t">
                                                     <option value="">Select Option</option>
                                                     <option value="Yes">Yes</option>
@@ -854,7 +858,7 @@
                                         </div>
                                         <div class="form-row">
                                             <div class="form-group col-md-6">
-                                                <label for="inputEmail4">Have you extended the quarter:</label>
+                                                <label for="inputEmail4">Have you extended the quarter: <span class="text-danger">*</span></label>
                                                 <select class="form-control" [(ngModel)]="regInput.qtr_extnd">
                                                     <option value="">Select Option</option>
                                                     <option value="Yes">Yes</option>
@@ -864,7 +868,7 @@
                                         </div>
                                         <div class="form-row">
                                             <div class="form-group col-md-6">
-                                                <label for="inputEmail4">If yes, Type of structure:</label>
+                                                <label for="inputEmail4">If yes, Type of structure: <span class="text-danger">*</span></label>
                                                 <select class="form-control" [(ngModel)]="regInput.type_of_strc">
                                                     <option value="">Select Option</option>
                                                     <option value="Temporary">Temporary</option>
@@ -875,7 +879,7 @@
                                         </div>
                                         <div class="form-row">
                                             <div class="form-group col-md-6">
-                                                <label for="inputEmail4">Area of extended structure:</label>
+                                                <label for="inputEmail4">Area of extended structure: <span class="text-danger">*</span></label>
                                                 <input type="number" class="form-control" id="inputEmail4"
                                                     placeholder="Sq.m" [(ngModel)]="regInput.area_extnd_strc">
                                             </div>
@@ -883,7 +887,7 @@
                                         <div class="form-row">
                                             <div class="form-group col-md-6">
                                                 <label for="inputEmail4">Did you take for permission for
-                                                    extension:</label>
+                                                    extension: <span class="text-danger">*</span></label>
                                                 <select class="form-control" [(ngModel)]="regInput.extnd_prmsn">
                                                     <option value="">Select Option</option>
                                                     <option value="Yes">Yes</option>
@@ -900,7 +904,7 @@
                                         <div class="form-row">
                                             <div class="form-group col-md-6">
                                                 <label for="inputEmail4">Is any structure constructed nearby the
-                                                    quarter:</label>
+                                                    quarter: <span class="text-danger">*</span></label>
                                                 <select class="form-control" (change)="clearField()"
                                                     [(ngModel)]="regInput.strc_nearby">
                                                     <option value="">Select Option</option>
@@ -912,7 +916,7 @@
                                         <div *ngIf="regInput.strc_nearby == 'Yes'">
                                             <div class="form-row">
                                                 <div class="form-group col-md-6">
-                                                    <label for="inputEmail4">If yes, By whom:</label>
+                                                    <label for="inputEmail4">If yes, By whom: <span class="text-danger">*</span></label>
                                                     <select class="form-control" [(ngModel)]="regInput.strc_by_whm">
                                                         <option value="">Select Option</option>
                                                         <option value="Self">Self</option>
@@ -923,14 +927,14 @@
                                             <div class="form-row">
                                                 <div class="form-group col-md-6">
                                                     <label for="inputEmail4">Distance of structure from Govt.
-                                                        quarter:</label>
+                                                        quarter: <span class="text-danger">*</span></label>
                                                     <input type="number" class="form-control" id="inputEmail4"
                                                         placeholder="Meters" [(ngModel)]="regInput.strc_distance">
                                                 </div>
                                             </div>
                                             <div class="form-row">
                                                 <div class="form-group col-md-6">
-                                                    <label for="inputEmail4">Type of structure:</label>
+                                                    <label for="inputEmail4">Type of structure: <span class="text-danger">*</span></label>
                                                     <select class="form-control" [(ngModel)]="regInput.strc_type">
                                                         <option value="">Select Option</option>
                                                         <option value="Temporary">Temporary</option>
@@ -942,7 +946,7 @@
                                             <div class="form-row">
                                                 <div class="form-group col-md-6">
                                                     <label for="inputEmail4">Is land allotment obtained for the
-                                                        structure constructed:</label>
+                                                        structure constructed: <span class="text-danger">*</span></label>
                                                     <select class="form-control" [(ngModel)]="regInput.strc_allot">
                                                         <option value="">Select Option</option>
                                                         <option value="Yes">Yes</option>
@@ -954,7 +958,7 @@
                                             </div>
                                             <div class="form-row">
                                                 <div class="form-group col-md-6">
-                                                    <label for="inputEmail4">Number of storeys of structure:</label>
+                                                    <label for="inputEmail4">Number of storeys of structure: <span class="text-danger">*</span></label>
                                                     <input type="text" class="form-control" id="inputEmail4"
                                                         placeholder="Storeys" [(ngModel)]="regInput.strc_storeys">
                                                 </div>
@@ -976,7 +980,7 @@
                                             </div>
                                             <div class="form-row">
                                                 <div class="form-group col-md-12">
-                                                    <label for="inputEmail4">Old allotment Order (Max size 300kb,
+                                                    <label for="inputEmail4">Old allotment Order (Max size 2 MB,
                                                         pdf):</label>
                                                     <div class="form-row">
                                                         <div class="form-group col-6">
@@ -1000,7 +1004,7 @@
                                             <div class="form-row">
                                                 <div class="col-md-12">
                                                     <label for="inputEmail4">Enclose the photographs of four sides of
-                                                        quarter (Max size 200kb, jpeg/jpg/png):</label>
+                                                        quarter (Max size 2 MB, jpeg/jpg/png):</label>
                                                     <div class="form-row">
                                                         <div class="form-group col-6">
                                                             <label class="custom-file-label"
@@ -1079,7 +1083,7 @@
                                             </div>
                                             <div class="form-row" *ngIf="qtr_extnd_doc == true">
                                                 <div class="form-group col-md-12">
-                                                    <label for="inputEmail4">Upload extension document (Max size 300kb,
+                                                    <label for="inputEmail4">Upload extension document (Max size 2 MB,
                                                         pdf):</label>
                                                     <div class="form-row">
                                                         <div class="form-group col-6">
