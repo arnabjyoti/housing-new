@@ -290,7 +290,7 @@ async function fetchQuarterDuplicateReport(models) {
         {
           model: models.users,
           required: false,
-          attributes: ['id', 'f_name', 'l_name', 'designation', 'aadhaar_number'],
+          attributes: ['id', 'f_name', 'l_name', 'designation', 'aadhaar_number', 'adhar'],
           include: [{ model: models.department, required: false, attributes: ['dept_name'] }]
         },
         { model: models.sector, required: false, attributes: ['id', 'sctr_name'] },
@@ -312,7 +312,7 @@ async function fetchQuarterDuplicateReport(models) {
         {
           model: models.users,
           required: false,
-          attributes: ['id', 'f_name', 'l_name', 'designation', 'aadhaar_number'],
+          attributes: ['id', 'f_name', 'l_name', 'designation', 'aadhaar_number', 'adhar'],
           include: [{ model: models.department, required: false, attributes: ['dept_name'] }]
         },
         { model: models.sector, required: false, attributes: ['id', 'sctr_name'] },
@@ -349,7 +349,8 @@ function buildMissingAadhaarReport({ quarterRows = [], allotmentRows = [], appli
     items.push({
       ...formatQuarterRecord(row, 'data1', SOURCE_LABELS.data1),
       userId: null,
-      canInsertAadhaar: true
+      canInsertAadhaar: true,
+      hasAadhaarDoc: Boolean(cleanText(row.aadhaar_doc))
     });
   }
 
@@ -360,7 +361,8 @@ function buildMissingAadhaarReport({ quarterRows = [], allotmentRows = [], appli
     items.push({
       ...formatQuarterRecord(row, 'data2', SOURCE_LABELS.data2),
       userId,
-      canInsertAadhaar: Boolean(userId)
+      canInsertAadhaar: Boolean(userId),
+      hasAadhaarDoc: Boolean(cleanText(row['user.adhar']))
     });
   }
 
@@ -371,7 +373,8 @@ function buildMissingAadhaarReport({ quarterRows = [], allotmentRows = [], appli
     items.push({
       ...formatQuarterRecord(row, 'data3', SOURCE_LABELS.data3),
       userId,
-      canInsertAadhaar: Boolean(userId)
+      canInsertAadhaar: Boolean(userId),
+      hasAadhaarDoc: Boolean(cleanText(row['user.adhar']))
     });
   }
 
@@ -505,7 +508,7 @@ async function findQuarterDuplicate(models, query = {}) {
 async function saveQuarterAadhaar(
   models,
   findAadhaarDuplicateFn,
-  { table_from, id, aadhaar_number } = {}
+  { table_from, id, aadhaar_number, aadhaarDocFilename = null, prepareUserAadhaarDoc = null } = {}
 ) {
   const aadhaar = normalizeAadhaar(aadhaar_number);
   if (!aadhaar) {
@@ -517,17 +520,19 @@ async function saveQuarterAadhaar(
 
   let excludeQuarterId = null;
   let excludeUserId = null;
+  let existingHasDoc = false;
 
   if (table_from === 'data1') {
     const existingRow = await models.quarter.findOne({
       where: { id, status: 1 },
-      attributes: ['id', 'qrtr_no'],
+      attributes: ['id', 'qrtr_no', 'aadhaar_doc'],
       raw: true
     });
     if (!existingRow) {
       return { httpStatus: 404, status: false, message: 'Active Quarter Master record not found.' };
     }
     excludeQuarterId = existingRow.id;
+    existingHasDoc = Boolean(cleanText(existingRow.aadhaar_doc));
   } else if (table_from === 'data2' || table_from === 'data3') {
     const sourceModel = table_from === 'data2' ? models.quarterAllotment : models.application;
     const existingRow = await sourceModel.findOne({
@@ -539,6 +544,14 @@ async function saveQuarterAadhaar(
       return { httpStatus: 400, status: false, message: 'No linked user account found for this record.' };
     }
     excludeUserId = existingRow.userId;
+    if (models.users && typeof models.users.findOne === 'function') {
+      const userRow = await models.users.findOne({
+        where: { id: excludeUserId },
+        attributes: ['id', 'adhar'],
+        raw: true
+      });
+      existingHasDoc = Boolean(userRow && cleanText(userRow.adhar));
+    }
   } else {
     return { httpStatus: 400, status: false, message: 'Invalid record source.' };
   }
@@ -566,11 +579,33 @@ async function saveQuarterAadhaar(
     };
   }
 
+  if (!aadhaarDocFilename && !existingHasDoc) {
+    return { httpStatus: 400, status: false, message: 'Aadhaar Card document is required.' };
+  }
+
+  let savedQuarterDoc = null;
+  let savedUserDoc = null;
+
   try {
     if (table_from === 'data1') {
-      await models.quarter.update({ aadhaar_number: aadhaar }, { where: { id: excludeQuarterId, status: 1 } });
+      const updateFields = { aadhaar_number: aadhaar };
+      if (aadhaarDocFilename) {
+        updateFields.aadhaar_doc = aadhaarDocFilename;
+        savedQuarterDoc = aadhaarDocFilename;
+      }
+      await models.quarter.update(updateFields, { where: { id: excludeQuarterId, status: 1 } });
     } else {
-      await models.users.update({ aadhaar_number: aadhaar }, { where: { id: excludeUserId } });
+      const updateFields = { aadhaar_number: aadhaar };
+      if (aadhaarDocFilename) {
+        const finalFilename = prepareUserAadhaarDoc
+          ? await prepareUserAadhaarDoc(excludeUserId, aadhaarDocFilename)
+          : aadhaarDocFilename;
+        if (finalFilename) {
+          updateFields.adhar = finalFilename;
+          savedUserDoc = finalFilename;
+        }
+      }
+      await models.users.update(updateFields, { where: { id: excludeUserId } });
     }
   } catch (err) {
     if (err && (err.name === 'SequelizeUniqueConstraintError' || err.code === 'ER_DUP_ENTRY')) {
@@ -587,7 +622,9 @@ async function saveQuarterAadhaar(
     httpStatus: 200,
     status: true,
     message: 'Aadhaar number saved successfully.',
-    aadhaar_number: aadhaar
+    aadhaar_number: aadhaar,
+    ...(savedQuarterDoc ? { aadhaar_doc: savedQuarterDoc } : {}),
+    ...(savedUserDoc ? { adhar: savedUserDoc } : {})
   };
 }
 

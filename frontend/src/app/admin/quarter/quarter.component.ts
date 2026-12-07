@@ -69,6 +69,8 @@ export class QuarterComponent implements OnInit {
     id: "",
     allottee_name: '',
     aadhaar_number: '',
+    aadhaar_doc: '',
+    adhar: '',
     dob: '',
     designation: '',
     dept_name: '',
@@ -135,6 +137,7 @@ export class QuarterComponent implements OnInit {
   public missingAadhaarPageIndex: number = 0;
   public missingAadhaarPageSize: number = 25;
   public missingAadhaarInputs: Record<string, string> = {};
+  public missingAadhaarFiles: Record<string, File> = {};
   public missingAadhaarErrors: Record<string, string> = {};
   public missingAadhaarDuplicateFlags: Record<string, boolean> = {};
   public missingAadhaarSaving: Record<string, boolean> = {};
@@ -167,6 +170,7 @@ export class QuarterComponent implements OnInit {
   // }
   public acceptfileType: string = "image";
   public allotment: string = "Choose File";
+  public addAadhaarDocLabel: string = "Choose File";
 
   public isLodaing = true;
 
@@ -185,12 +189,15 @@ export class QuarterComponent implements OnInit {
 
   uploadImageObject: any = {
     Allot: null,
+    aadhaar: null,
+    addAadhaar: null,
     photo1: null,
     photo2: null,
     photo3: null,
     photo4: null,
     imageFiles: {
       Allot: null,
+      aadhaar: null,
       photo1: null,
       photo2: null,
       photo3: null,
@@ -200,6 +207,7 @@ export class QuarterComponent implements OnInit {
   
   photoLabels: any = {
     Allot: 'Choose File',
+    aadhaar: 'Choose File',
     photo1: 'Choose File',
     photo2: 'Choose File',
     photo3: 'Choose File',
@@ -284,6 +292,9 @@ closeUpdateModal(){
   this.isEditAadhaarExist = false;
   this.editDuplicateQuarterError = '';
   this.isEditDuplicateQuarterExist = false;
+  this.uploadImageObject.aadhaar = null;
+  this.uploadImageObject.imageFiles.aadhaar = null;
+  this.photoLabels.aadhaar = 'Choose File';
   // this.loadData();
 }
 
@@ -340,6 +351,8 @@ spiner() {
       qrtr_no: item.qrtr_no,
       allottee_name: item.allottee_name,
       aadhaar_number: item.aadhaar_number || '',
+      aadhaar_doc: item.aadhaar_doc || '',
+      adhar: '',
       dob: item.dob || '',
       designation: item.designation,
       dept_name: item["department.dept_name"],
@@ -371,13 +384,16 @@ spiner() {
         qrtr_no: item.qrtr_no,
         allottee_name: item["user.f_name"] + " " + item["user.l_name"],
         aadhaar_number: item["user.aadhaar_number"] || '',
+        aadhaar_doc: '',
+        adhar: item["user.adhar"] || '',
         dob: item["user.dob"] || '',
         designation: item["user.designation"],
         dept_name: item["user.department.dept_name"],
         department_id: item["user.department.id"],
         gMapLink: item.map_loc,
         allotment_order: item.photo_1,
-        table_from: "Approved_table"
+        table_from: "Approved_table",
+        userId: item.userId || item["user.id"] || null,
       }));
       console.log("count data2",data2);
       this.data2 = data2;
@@ -394,6 +410,8 @@ spiner() {
           qrtr_no: item.qrtr_no,
           allottee_name: item["user.f_name"] + " " + item["user.l_name"],
           aadhaar_number: item["user.aadhaar_number"] || '',
+          aadhaar_doc: '',
+          adhar: item["user.adhar"] || '',
           dob: item["user.dob"] || '',
           designation: item["user.designation"],
           dept_name: item["user.department.dept_name"],
@@ -580,6 +598,28 @@ mergeTables() {
     );
   }
 
+  onMissingAadhaarFileSelected(item: MissingAadhaarItem, event: any): void {
+    const key = this.getMissingRowKey(item);
+    const files = event?.target?.files;
+    if (!files || files.length === 0) return;
+
+    const prepared = this.prepareAadhaarUploadFile(files[0], 'AADHAAR');
+    if (!prepared) {
+      if (event?.target) event.target.value = '';
+      return;
+    }
+
+    this.missingAadhaarFiles[key] = prepared;
+    if (this.missingAadhaarErrors[key] === 'Aadhaar Card upload is required.') {
+      this.missingAadhaarErrors[key] = '';
+    }
+  }
+
+  clearMissingAadhaarFile(item: MissingAadhaarItem): void {
+    const key = this.getMissingRowKey(item);
+    delete this.missingAadhaarFiles[key];
+  }
+
   saveMissingAadhaar(item: MissingAadhaarItem): void {
     const key = this.getMissingRowKey(item);
     if (!item.canInsertAadhaar) {
@@ -602,6 +642,11 @@ mergeTables() {
       this.toastr.error(this.missingAadhaarErrors[key] || 'This Aadhaar number is already registered.', 'Already Registered');
       return;
     }
+    if (!this.missingAadhaarFiles[key] && !item.hasAadhaarDoc) {
+      this.missingAadhaarErrors[key] = 'Aadhaar Card upload is required.';
+      this.toastr.warning('Please upload Aadhaar Card.', 'Warning');
+      return;
+    }
 
     this.missingAadhaarSaving[key] = true;
     this.QuarterService.updateQuarterAadhaar(
@@ -609,7 +654,8 @@ mergeTables() {
         table_from: item.table_from,
         id: item.id,
         userId: item.userId,
-        aadhaar_number: aadhaar
+        aadhaar_number: aadhaar,
+        file: this.missingAadhaarFiles[key] || null
       },
       (res: any) => {
         this.missingAadhaarSaving[key] = false;
@@ -624,9 +670,10 @@ mergeTables() {
         }
 
         delete this.missingAadhaarInputs[key];
+        delete this.missingAadhaarFiles[key];
         delete this.missingAadhaarErrors[key];
         delete this.missingAadhaarDuplicateFlags[key];
-        this.toastr.success(res.message || 'Aadhaar number saved successfully.', 'Saved');
+        this.toastr.success(res.message || 'Aadhaar details saved successfully.', 'Saved');
         this.loadData();
       }
     );
@@ -751,6 +798,44 @@ mergeTables() {
 
 
   // Allotment order image select
+
+  private prepareAadhaarUploadFile(file: File, prefix: string = 'AADHAAR'): File | null {
+    const allowedTypes = ['pdf', 'jpeg', 'jpg', 'png'];
+    const fileSizeLimit = 2 * 1024 * 1024; // 2 MB
+    const fileExtension = (file.name.split('.').pop() || '').toLowerCase();
+
+    if (!allowedTypes.includes(fileExtension)) {
+      this.toastr.error('Only PDF, JPG, JPEG, or PNG files are allowed', 'Invalid File Type', {
+        disableTimeOut: false
+      });
+      return null;
+    }
+
+    if (file.size > fileSizeLimit) {
+      this.toastr.error('File size should be less than 2 MB', 'Error', {
+        disableTimeOut: false
+      });
+      return null;
+    }
+
+    const newName = `${prefix}_${this.convertDate()}.${fileExtension}`;
+    const blob = file.slice(0, file.size, file.type);
+    return new File([blob], newName, { type: file.type });
+  }
+
+  onFileSelectedAddAadhaar(event: any): void {
+    const files = event?.target?.files;
+    if (!files || files.length === 0) return;
+
+    const prepared = this.prepareAadhaarUploadFile(files[0], 'AADHAAR');
+    if (!prepared) {
+      if (event?.target) event.target.value = '';
+      return;
+    }
+
+    this.uploadImageObject.addAadhaar = prepared;
+    this.addAadhaarDocLabel = files[0].name;
+  }
 
   onFileSelectedAllotment(event: any) {
     if (event.target.files.length > 0 && event.target.files[0].size <= 2 * 1024 * 1024) {
@@ -923,6 +1008,9 @@ mergeTables() {
           formData.append("qrtr_longitude", this.qtr.qrtr_longitude);
           formData.append("qrtr_letitude", this.qtr.qrtr_letitude);
           formData.append("file", this.uploadImageObject.image);
+          if (this.uploadImageObject.addAadhaar) {
+            formData.append("aadhaar_file", this.uploadImageObject.addAadhaar);
+          }
           this.QuarterService.uploadAllotment(
             formData,
             this.acceptfileType, (response: any) => {
@@ -933,6 +1021,8 @@ mergeTables() {
               if(response.status == true){
                 this.showButton = false;
                 this.selectedQuarter.id = response.quarterId;
+                this.uploadImageObject.addAadhaar = null;
+                this.addAadhaarDocLabel = 'Choose File';
               }
               
               // this.getuserDataById();
@@ -986,6 +1076,11 @@ mergeTables() {
       return false;
     }
     this.qtr.aadhaar_number = aadhaar;
+
+    if (!this.uploadImageObject.addAadhaar) {
+      this.toastr.warning('Please upload Aadhaar Card.', 'Warning');
+      return false;
+    }
 
     const dobCheck = validateDobValue(this.qtr.dob, true, this.toastr);
     if (!dobCheck.valid) {
@@ -1051,11 +1146,16 @@ mergeTables() {
     this.qtr.qrtr_longitude = "";
     this.qtr.qrtr_letitude = "";
     this.allotment = "Choose File";
+    this.addAadhaarDocLabel = "Choose File";
+    this.photoLabels.aadhaar = 'Choose File';
     this.photoLabels.photo1 = 'Choose File',
     this.photoLabels.photo2 = 'Choose File',
     this.photoLabels.photo3 = 'Choose File',
     this.photoLabels.photo4 = 'Choose File'
     this.uploadImageObject.allotment = "";
+    this.uploadImageObject.addAadhaar = null;
+    this.uploadImageObject.aadhaar = null;
+    this.uploadImageObject.imageFiles.aadhaar = null;
     this.uploadImageObject.photo1 = null;
     this.uploadImageObject.photo2 = null;
     this.uploadImageObject.photo3 = null;
@@ -1200,7 +1300,10 @@ mergeTables() {
     this.isEditAadhaarExist = false;
     this.editDuplicateQuarterError = '';
     this.isEditDuplicateQuarterExist = false;
-    this.selectedQuarter = { aadhaar_number: '', dob: '', ...row };
+    this.uploadImageObject.aadhaar = null;
+    this.uploadImageObject.imageFiles.aadhaar = null;
+    this.photoLabels.aadhaar = 'Choose File';
+    this.selectedQuarter = { aadhaar_number: '', aadhaar_doc: '', adhar: '', dob: '', ...row };
   }
 
   deleteQuarter() {
@@ -1280,6 +1383,15 @@ mergeTables() {
         return false;
       }
       this.selectedQuarter.aadhaar_number = aadhaar;
+
+      if (!trimString(this.selectedQuarter.aadhaar_doc)) {
+        if (this.uploadImageObject.imageFiles.aadhaar) {
+          this.toastr.warning('Please click the upload button next to Aadhaar Card before updating.', 'Warning');
+        } else {
+          this.toastr.warning('Please upload Aadhaar Card.', 'Warning');
+        }
+        return false;
+      }
 
       const dobCheck = validateDobValue(this.selectedQuarter.dob, true, this.toastr);
       if (!dobCheck.valid) {
@@ -1418,6 +1530,10 @@ allotmentOrder() {
   this.uploadPhoto("Allot");
 }
 
+uploadAadhaarDoc() {
+  this.uploadPhoto("aadhaar");
+}
+
 photo1() {
   this.uploadPhoto("photo1");
 }
@@ -1464,6 +1580,12 @@ private uploadPhoto(photoKey: string) {
       this.returnMsg = response.message;
       this.uploadImageObject.image = "";
       this.isSaving = false;
+      if (response && response.status && photoKey === 'aadhaar' && response.filename) {
+        this.selectedQuarter.aadhaar_doc = response.filename;
+        this.uploadImageObject.aadhaar = null;
+        this.uploadImageObject.imageFiles.aadhaar = null;
+        this.photoLabels.aadhaar = 'Choose File';
+      }
       this.loadData();
     });
 

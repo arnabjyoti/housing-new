@@ -220,14 +220,14 @@ module.exports = {
           {
             model: usersModel,
             required: false,
-            attributes: ['id', 'f_name', 'l_name', 'designation', 'civic_charge', 'dob', 'aadhaar_number'],
+            attributes: ['id', 'f_name', 'l_name', 'designation', 'civic_charge', 'dob', 'aadhaar_number', 'adhar'],
             include: [{ model: departmentModel, required: false, attributes: ['dept_name'] }]
           },
           { model: sectorModel, required: false, attributes: ['sctr_name', 'id'] },
           { model: locationModel, required: false, attributes: ['loc_name', 'id'] }
         ],
         attributes: [
-          'id', 'qrtr_no', 'qrtr_type', 'applyDate', 'reference_no', 'status',
+          'id', 'userId', 'qrtr_no', 'qrtr_type', 'applyDate', 'reference_no', 'status',
           'startDate', 'upload_signed_copy', 'map_loc', 'allot_order',
           [Sequelize.col('sector.sctr_name'), 'sctr_name'],
           [Sequelize.col('location.loc_name'), 'loc_name']

@@ -74,6 +74,7 @@ export interface QuarterDuplicateSummary {
 export interface MissingAadhaarItem extends QuarterDuplicateRecord {
   userId: number | null;
   canInsertAadhaar: boolean;
+  hasAadhaarDoc?: boolean;
 }
 
 export interface MissingAadhaarSummary {

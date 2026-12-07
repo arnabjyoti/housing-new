@@ -394,11 +394,24 @@ export class QuarterService {
   }
 
   updateQuarterAadhaar(
-    payload: { table_from: string; id: number; userId?: number | null; aadhaar_number: string },
+    payload: { table_from: string; id: number; userId?: number | null; aadhaar_number: string; file?: File | null },
     callback: any
   ) {
     const ENDPOINT = `${environment.BASE_URL}/api/updateQuarterAadhaar`;
-    this.http.post(ENDPOINT, payload).subscribe(
+    let requestBody: any = payload;
+    if (payload.file) {
+      const formData = new FormData();
+      formData.append('table_from', payload.table_from);
+      formData.append('id', String(payload.id));
+      if (payload.userId !== undefined && payload.userId !== null) {
+        formData.append('userId', String(payload.userId));
+      }
+      formData.append('aadhaar_number', payload.aadhaar_number);
+      formData.append('file', payload.file);
+      requestBody = formData;
+    }
+
+    this.http.post(ENDPOINT, requestBody).subscribe(
       (response) => {
         return callback && callback(response);
       },

@@ -3,6 +3,7 @@ const departmentController = require('../controllers/departmentController');
 
 const AuthController = require('../controllers').AuthController;
 const authMiddleware = require('../middleware/authMiddleware');
+const { handleUploadError } = require('../helpers/fileUploadHelper');
 
 //Api's
 module.exports = (app) => {
@@ -109,11 +110,19 @@ module.exports = (app) => {
 
 	app.get('/api/getQuarterDuplicates', QuarterController.getQuarterDuplicates);
 
-	app.post('/api/updateQuarterAadhaar', QuarterController.updateQuarterAadhaar);
+	app.post('/api/updateQuarterAadhaar', QuarterController.upload_config.single('file'), handleUploadError, QuarterController.updateQuarterAadhaar);
 
 	// app.post('/api/addQuarter', QuarterController.addQuarter);
 
-	app.post('/api/addQuarter', QuarterController.upload_config.single('file'), QuarterController.addQuarter);
+	app.post(
+		'/api/addQuarter',
+		QuarterController.upload_config.fields([
+			{ name: 'file', maxCount: 1 },
+			{ name: 'aadhaar_file', maxCount: 1 }
+		]),
+		handleUploadError,
+		QuarterController.addQuarter
+	);
 
 	app.post('/api/updateQuarter', QuarterController.updateQuarter);
 

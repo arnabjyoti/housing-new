@@ -350,7 +350,7 @@
                     <th>Source</th>
                     <th>Allottee &amp; Dept</th>
                     <th>Quarter Details</th>
-                    <th style="min-width: 280px;">Insert Aadhaar (12 Digits)</th>
+                    <th style="min-width: 310px;">Insert Aadhaar (12 Digits) &amp; Upload Card</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -371,22 +371,46 @@
                       {{ item.location_name }} / {{ item.sctor_name }} / {{ item.qrtr_type || '-' }} / Qtr <strong>"{{ item.qrtr_no || '-' }}"</strong>
                     </td>
                     <td class="align-middle">
-                      <div *ngIf="item.canInsertAadhaar" class="d-flex align-items-center">
-                        <input type="text" class="form-control form-control-sm mr-2"
-                          maxlength="12" inputmode="numeric" placeholder="12-digit Aadhaar"
-                          [value]="missingAadhaarInputs[getMissingRowKey(item)] || ''"
-                          (input)="onMissingAadhaarInput(item, $event)"
-                          (blur)="verifyMissingAadhaar(item)">
-                        <button type="button" class="btn btn-sm btn-success text-nowrap mr-1"
-                          [disabled]="missingAadhaarSaving[getMissingRowKey(item)] || missingAadhaarDuplicateFlags[getMissingRowKey(item)]"
-                          (click)="saveMissingAadhaar(item)">
-                          <i class="fas fa-save mr-1"></i>
-                          {{ missingAadhaarSaving[getMissingRowKey(item)] ? 'Saving...' : 'Save' }}
-                        </button>
-                        <button type="button" class="btn btn-sm btn-outline-primary text-nowrap"
-                          data-toggle="modal" data-target="#LocUpdate" (click)="openDuplicateRecord(item)">
-                          <i class="fas fa-eye"></i>
-                        </button>
+                      <div *ngIf="item.canInsertAadhaar">
+                        <div class="d-flex align-items-center">
+                          <input type="text" class="form-control form-control-sm mr-2"
+                            maxlength="12" inputmode="numeric" placeholder="12-digit Aadhaar"
+                            [value]="missingAadhaarInputs[getMissingRowKey(item)] || ''"
+                            (input)="onMissingAadhaarInput(item, $event)"
+                            (blur)="verifyMissingAadhaar(item)">
+                          <button type="button" class="btn btn-sm btn-success text-nowrap mr-1"
+                            [disabled]="missingAadhaarSaving[getMissingRowKey(item)] || missingAadhaarDuplicateFlags[getMissingRowKey(item)]"
+                            (click)="saveMissingAadhaar(item)">
+                            <i class="fas fa-save mr-1"></i>
+                            {{ missingAadhaarSaving[getMissingRowKey(item)] ? 'Saving...' : 'Save' }}
+                          </button>
+                          <button type="button" class="btn btn-sm btn-outline-primary text-nowrap"
+                            data-toggle="modal" data-target="#LocUpdate" (click)="openDuplicateRecord(item)">
+                            <i class="fas fa-eye"></i>
+                          </button>
+                        </div>
+                        <div class="d-flex align-items-center mt-1">
+                          <label class="btn btn-xs btn-outline-secondary mb-0 mr-2"
+                            [attr.for]="'missingAadhaarFile_' + getMissingRowKey(item)">
+                            <i class="fas fa-upload mr-1"></i>Upload Aadhaar Card
+                          </label>
+                          <input type="file" class="d-none"
+                            [id]="'missingAadhaarFile_' + getMissingRowKey(item)"
+                            accept="image/png, image/gif, image/jpg, image/jpeg, application/pdf"
+                            (change)="onMissingAadhaarFileSelected(item, $event)">
+                          <small class="text-muted text-truncate" style="max-width: 170px;"
+                            *ngIf="missingAadhaarFiles[getMissingRowKey(item)]">
+                            {{ missingAadhaarFiles[getMissingRowKey(item)].name }}
+                            <a href="javascript:void(0)" class="text-danger ml-1"
+                              (click)="clearMissingAadhaarFile(item)" title="Remove file">&times;</a>
+                          </small>
+                          <small class="text-muted" *ngIf="!missingAadhaarFiles[getMissingRowKey(item)] && !item.hasAadhaarDoc">
+                            Required <span class="text-danger">*</span> (Max 2 MB, jpg/png/pdf)
+                          </small>
+                          <small class="text-success" *ngIf="!missingAadhaarFiles[getMissingRowKey(item)] && item.hasAadhaarDoc">
+                            Already uploaded (Optional replace)
+                          </small>
+                        </div>
                       </div>
                       <small class="text-danger d-block mt-1" *ngIf="missingAadhaarErrors[getMissingRowKey(item)]">
                         {{ missingAadhaarErrors[getMissingRowKey(item)] }}
@@ -616,6 +640,16 @@
                 <label for="addDob">Date of Birth: <span class="text-danger">*</span></label>
                 <input type="date" class="form-control" id="addDob" name="addDob"
                   [(ngModel)]="qtr.dob">
+              </div>
+
+              <div class="form-group col-md-6" *ngIf="showButton">
+                <label for="addAadhaarFile">Aadhaar Card: <span class="text-danger">*</span> <small class="text-muted">(Max 2 MB, jpg/png/pdf)</small></label>
+                <div class="custom-file">
+                  <input type="file" accept="image/png, image/gif, image/jpg, image/jpeg, application/pdf"
+                    class="custom-file-input" id="addAadhaarFile" name="addAadhaarFile"
+                    (change)="onFileSelectedAddAadhaar($event)">
+                  <label class="custom-file-label" for="addAadhaarFile">{{addAadhaarDocLabel}}</label>
+                </div>
               </div>
 
               <div class="form-group col-md-6" *ngIf="showButton">
@@ -849,6 +883,23 @@
               <div class="col-sm-4"><b>Aadhaar Number</b></div>
               <div class="col-sm-8">
                 : {{selectedQuarter.aadhaar_number || '-'}}
+              </div>
+            </div>
+            <div class="form-group row"
+              *ngIf="(selectedQuarter.table_from == 'data1' && selectedQuarter.aadhaar_doc) || (selectedQuarter.table_from != 'data1' && selectedQuarter.userId && selectedQuarter.adhar)">
+              <div class="col-sm-4"><b>Aadhaar Card</b></div>
+              <div class="col-sm-8" *ngIf="selectedQuarter.table_from == 'data1'">
+                :
+                <a target="_blank" [href]="endpoint + '/docs/quarter_user/' + selectedQuarter.aadhaar_doc">
+                  <i class="far fa-id-card fa-2x"></i> View
+                </a>
+              </div>
+              <div class="col-sm-8" *ngIf="selectedQuarter.table_from != 'data1'">
+                :
+                <a target="_blank"
+                  [href]="endpoint + '/docs/user/' + selectedQuarter.userId + '_/' + selectedQuarter.adhar">
+                  <i class="far fa-id-card fa-2x"></i> View
+                </a>
               </div>
             </div>
             <div class="form-group row">
@@ -1153,6 +1204,30 @@
                 </a>
               </div>
             </div> -->
+
+            <!-- Aadhaar Card upload -->
+            <div class="form-group row" *ngIf="selectedQuarter.table_from == 'data1'">
+              <div class="col-md-4">
+                <label for="editAadhaarFile">Aadhaar Card <span class="text-danger">*</span> (jpeg/jpg/png/pdf):</label>
+              </div>
+              <div class="col-md-5">
+                <div class="form-group col-sm-12">
+                  <label class="custom-file-label" for="editAadhaarFile">{{ photoLabels.aadhaar }}</label>
+                  <input type="file" accept="image/*,application/pdf" class="custom-file-input" id="editAadhaarFile"
+                    (change)="onPhotoSelected($event, 'aadhaar')">
+                </div>
+              </div>
+              <div class="col-md-1">
+                <button type="button" (click)="uploadAadhaarDoc()" class="btn btn-success"><i
+                    class="fas fa-upload"></i></button>
+              </div>
+              <div class="col-md-2" *ngIf="selectedQuarter.aadhaar_doc">
+                <a target="_blank" [href]="endpoint + '/docs/quarter_user/' + selectedQuarter.aadhaar_doc"
+                  class="text-success">
+                  <i class="fas fa-check text-success"></i> Uploaded
+                </a>
+              </div>
+            </div>
 
             <!-- Allotment order -->
             <div class="form-group row">

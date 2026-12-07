@@ -195,7 +195,7 @@ module.exports = {
           {
             model: usersModel,
             required: false,
-            attributes: ['id', 'f_name', 'l_name', 'designation', 'civic_charge', 'dob', 'aadhaar_number'],
+            attributes: ['id', 'f_name', 'l_name', 'designation', 'civic_charge', 'dob', 'aadhaar_number', 'adhar'],
             include: [{ model: departmentModel, required: false, attributes: ['dept_name'] }]
           },
           { model: sectorModel, required: false, attributes: ['sctr_name', 'id'] },

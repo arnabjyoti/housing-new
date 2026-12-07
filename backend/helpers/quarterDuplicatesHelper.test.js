@@ -354,11 +354,21 @@ test('saveQuarterAadhaar validates 12 digits, blocks duplicate Aadhaar across ta
   assert.equal(dupRes.httpStatus, 400);
   assert.match(dupRes.message, /User Account \(ID 99\)/);
 
+  const missingDocRes = await saveQuarterAadhaar(
+    {
+      quarter: { findOne: async () => ({ id: 10, qrtr_no: '5', aadhaar_doc: null }) }
+    },
+    async () => ({ exists: false }),
+    { table_from: 'data1', id: 10, aadhaar_number: '555566667777' }
+  );
+  assert.equal(missingDocRes.httpStatus, 400);
+  assert.match(missingDocRes.message, /Aadhaar Card document is required/);
+
   let updatedQuarterArgs = null;
   const okQuarterRes = await saveQuarterAadhaar(
     {
       quarter: {
-        findOne: async () => ({ id: 10, qrtr_no: '5' }),
+        findOne: async () => ({ id: 10, qrtr_no: '5', aadhaar_doc: 'existing_aadhaar.pdf' }),
         update: async (values, opts) => {
           updatedQuarterArgs = { values, opts };
           return [1];
@@ -380,6 +390,7 @@ test('saveQuarterAadhaar validates 12 digits, blocks duplicate Aadhaar across ta
     {
       application: { findOne: async () => ({ id: 8, userId: 50 }) },
       users: {
+        findOne: async () => ({ id: 50, adhar: 'existing_user_aadhaar.jpg' }),
         update: async (values, opts) => {
           updatedUserArgs = { values, opts };
           return [1];
@@ -394,5 +405,57 @@ test('saveQuarterAadhaar validates 12 digits, blocks duplicate Aadhaar across ta
   );
   assert.equal(okAppRes.httpStatus, 200);
   assert.equal(updatedUserArgs.opts.where.id, 50);
+
+  let updatedQuarterWithDoc = null;
+  const okQuarterDocRes = await saveQuarterAadhaar(
+    {
+      quarter: {
+        findOne: async () => ({ id: 12, qrtr_no: '9' }),
+        update: async (values) => {
+          updatedQuarterWithDoc = values;
+          return [1];
+        }
+      }
+    },
+    async () => ({ exists: false }),
+    {
+      table_from: 'data1',
+      id: 12,
+      aadhaar_number: '777788889999',
+      aadhaarDocFilename: '1700000_aadhaar.pdf'
+    }
+  );
+  assert.equal(okQuarterDocRes.httpStatus, 200);
+  assert.equal(okQuarterDocRes.aadhaar_doc, '1700000_aadhaar.pdf');
+  assert.equal(updatedQuarterWithDoc.aadhaar_doc, '1700000_aadhaar.pdf');
+
+  let updatedUserWithDoc = null;
+  let movedArgs = null;
+  const okRenewalDocRes = await saveQuarterAadhaar(
+    {
+      quarterAllotment: { findOne: async () => ({ id: 15, userId: 75 }) },
+      users: {
+        update: async (values) => {
+          updatedUserWithDoc = values;
+          return [1];
+        }
+      }
+    },
+    async () => ({ exists: false }),
+    {
+      table_from: 'data2',
+      id: 15,
+      aadhaar_number: '888899990000',
+      aadhaarDocFilename: 'temp_aadhaar.jpg',
+      prepareUserAadhaarDoc: async (userId, filename) => {
+        movedArgs = { userId, filename };
+        return 'moved_aadhaar.jpg';
+      }
+    }
+  );
+  assert.equal(okRenewalDocRes.httpStatus, 200);
+  assert.deepEqual(movedArgs, { userId: 75, filename: 'temp_aadhaar.jpg' });
+  assert.equal(okRenewalDocRes.adhar, 'moved_aadhaar.jpg');
+  assert.equal(updatedUserWithDoc.adhar, 'moved_aadhaar.jpg');
 });
 

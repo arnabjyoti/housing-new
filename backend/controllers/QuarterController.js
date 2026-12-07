@@ -11,12 +11,13 @@ const quarterAllotmentModel = require('../models').quarterAllotment;
 const quarterDeleteRequestModel = require('../models').quarterDeleteRequest;
 const usersModel = require('../models').users;
 const path = require('path');
+const fs = require('fs');
 const { Op } = require('sequelize');
 
 const env = process.env.NODE_ENV || 'production';
 const config = require(path.join(__dirname, '/../config/config.json'))[env];
 
-const { createUploadConfig } = require('../helpers/fileUploadHelper');
+const { createUploadConfig, createEntityDirectory } = require('../helpers/fileUploadHelper');
 const { normalizeAadhaar, isValidAadhaar, findAadhaarDuplicate } = require('../helpers/aadhaarHelper');
 const { parseDob } = require('../helpers/dateHelper');
 const {
@@ -30,6 +31,39 @@ const {
 function dbError(res, err) {
   console.error('[QuarterController] DB error:', err.message || err);
   return res.status(500).send({ status: false, message: 'An internal server error occurred.' });
+}
+
+function removeUploadedFile(file) {
+  if (!file || !file.path) return;
+  try {
+    if (fs.existsSync(file.path)) {
+      fs.unlinkSync(file.path);
+    }
+  } catch (err) {
+    console.warn('[QuarterController] Cleanup warning:', err.message);
+  }
+}
+
+function cleanupUploadedFiles(files) {
+  files.filter(Boolean).forEach(removeUploadedFile);
+}
+
+function moveUploadedFileToUserDir(file, userId) {
+  if (!file || !file.path || !userId) return null;
+  const userDir = createEntityDirectory(userId, 'user', config.FILE_UPLOAD_PATH);
+  const filename = file.filename || path.basename(file.path);
+  const targetPath = path.join(userDir, filename);
+  try {
+    fs.renameSync(file.path, targetPath);
+  } catch (err) {
+    if (err && err.code === 'EXDEV') {
+      fs.copyFileSync(file.path, targetPath);
+      fs.unlinkSync(file.path);
+    } else {
+      throw err;
+    }
+  }
+  return filename;
 }
 
 
@@ -102,8 +136,10 @@ module.exports = {
   },
 
   async updateQuarterAadhaar(req, res) {
+    const uploadedFile = req.file || null;
     try {
       const payload = (req.body && req.body.requestObject) || req.body || {};
+      const aadhaarDocFilename = uploadedFile ? (uploadedFile.filename || uploadedFile.originalname) : null;
       const result = await saveQuarterAadhaar(
         {
           users: usersModel,
@@ -112,26 +148,44 @@ module.exports = {
           application: applicationModel
         },
         findAadhaarDuplicate,
-        payload
+        {
+          ...payload,
+          aadhaarDocFilename,
+          prepareUserAadhaarDoc: async (userId) => moveUploadedFileToUserDir(uploadedFile, userId)
+        }
       );
+      if (!result.status && uploadedFile) {
+        removeUploadedFile(uploadedFile);
+      }
       return res.status(result.httpStatus).send({
         status: result.status,
         message: result.message,
-        ...(result.aadhaar_number ? { aadhaar_number: result.aadhaar_number } : {})
+        ...(result.aadhaar_number ? { aadhaar_number: result.aadhaar_number } : {}),
+        ...(result.aadhaar_doc ? { aadhaar_doc: result.aadhaar_doc } : {}),
+        ...(result.adhar ? { adhar: result.adhar } : {})
       });
     } catch (err) {
+      removeUploadedFile(uploadedFile);
       return dbError(res, err);
     }
   },
 
   async addQuarter(req, res) {
+    const allotmentFile = (req.files && req.files.file && req.files.file[0]) || req.file || null;
+    const aadhaarFile = (req.files && req.files.aadhaar_file && req.files.aadhaar_file[0]) || null;
     try {
       const aadhaar_number = normalizeAadhaar(req.body.aadhaar_number);
       if (!aadhaar_number) {
+        cleanupUploadedFiles([allotmentFile, aadhaarFile]);
         return res.status(400).send({ status: false, message: 'Aadhaar number is required.' });
       }
       if (!isValidAadhaar(aadhaar_number)) {
+        cleanupUploadedFiles([allotmentFile, aadhaarFile]);
         return res.status(400).send({ status: false, message: 'Aadhaar number must be exactly 12 digits.' });
+      }
+      if (!aadhaarFile) {
+        cleanupUploadedFiles([allotmentFile, aadhaarFile]);
+        return res.status(400).send({ status: false, message: 'Aadhaar Card document is required.' });
       }
 
       const quarterIdentity = normalizeQuarterIdentity({
@@ -142,6 +196,7 @@ module.exports = {
       });
 
       if (!quarterIdentity.locId || !quarterIdentity.secId || !quarterIdentity.qrtrType || !quarterIdentity.qrtrNo) {
+        cleanupUploadedFiles([allotmentFile, aadhaarFile]);
         return res.status(400).send({
           status: false,
           message: 'Location, sector, quarter type, and quarter number are required.'
@@ -161,6 +216,7 @@ module.exports = {
       ]);
 
       if (quarterDup.exists) {
+        cleanupUploadedFiles([allotmentFile, aadhaarFile]);
         return res.status(400).send({
           status: false,
           message: `Duplicate quarter: same Location, Sector, Quarter Type, and Quarter No already exists in ${quarterDup.sourceLabel} (#${quarterDup.record.id}).`
@@ -168,6 +224,7 @@ module.exports = {
       }
 
       if (aadhaarCheck.exists) {
+        cleanupUploadedFiles([allotmentFile, aadhaarFile]);
         return res.status(400).send({
           status: false,
           message: 'Aadhaar number is already registered.'
@@ -176,6 +233,7 @@ module.exports = {
 
       const dobResult = parseDob(req.body.dob, { required: true });
       if (!dobResult.valid) {
+        cleanupUploadedFiles([allotmentFile, aadhaarFile]);
         return res.status(400).send({
           status: false,
           message: dobResult.message
@@ -185,6 +243,7 @@ module.exports = {
       const project = await quarterModel.create({
         allottee_name: req.body.allottee_name,
         aadhaar_number,
+        aadhaar_doc: aadhaarFile ? (aadhaarFile.filename || aadhaarFile.originalname) : null,
         dob: dobResult.value,
         designation: req.body.designation,
         gMapLink: req.body.gMapLink,
@@ -196,15 +255,17 @@ module.exports = {
         locationId: quarterIdentity.locId,
         departmentId: req.body.department_id,
         status: "1",
-        allotment_order: req.file ? (req.file.filename || req.file.originalname) : null,
+        allotment_order: allotmentFile ? (allotmentFile.filename || allotmentFile.originalname) : null,
       });
 
       return res.status(200).send({
         status: true,
         message: "Quarter added successfully",
-        quarterId: project.id
+        quarterId: project.id,
+        aadhaar_doc: project.aadhaar_doc
       });
     } catch (err) {
+      cleanupUploadedFiles([allotmentFile, aadhaarFile]);
       return dbError(res, err);
     }
   },
@@ -379,7 +440,7 @@ module.exports = {
         });
       }
 
-      const [quarterDup, aadhaarCheck] = await Promise.all([
+      const [quarterDup, aadhaarCheck, existingQuarter] = await Promise.all([
         findQuarterDuplicate(
           {
             quarter: quarterModel,
@@ -392,8 +453,27 @@ module.exports = {
             excludeId: requestData.id
           }
         ),
-        findAadhaarDuplicate(aadhaar_number, { excludeQuarterId: requestData.id })
+        findAadhaarDuplicate(aadhaar_number, { excludeQuarterId: requestData.id }),
+        quarterModel.findOne({
+          where: { id: requestData.id },
+          attributes: ['id', 'aadhaar_doc'],
+          raw: true
+        })
       ]);
+
+      if (!existingQuarter) {
+        return res.status(404).send({
+          status: false,
+          message: 'Quarter not found.'
+        });
+      }
+
+      if (!existingQuarter.aadhaar_doc || !String(existingQuarter.aadhaar_doc).trim()) {
+        return res.status(400).send({
+          status: false,
+          message: 'Aadhaar Card document is required. Please upload Aadhaar Card first.'
+        });
+      }
 
       if (quarterDup.exists) {
         return res.status(400).send({
@@ -450,8 +530,12 @@ module.exports = {
 
   updatePhoto2(req, res) {
     const savedFilename = req.file ? (req.file.filename || req.file.originalname) : null;
+    if (!savedFilename) {
+      return res.status(400).send({ status: false, message: 'File is required' });
+    }
     let fieldObj = null;
     if (req.body.photo_number == "Allot") fieldObj = { allotment_order: savedFilename };
+    else if (req.body.photo_number == "aadhaar") fieldObj = { aadhaar_doc: savedFilename };
     else if (req.body.photo_number == "photo1") fieldObj = { photo_1: savedFilename };
     else if (req.body.photo_number == "photo2") fieldObj = { photo_2: savedFilename };
     else if (req.body.photo_number == "photo3") fieldObj = { photo_3: savedFilename };

@@ -11,6 +11,10 @@ module.exports = (sequelize, type) => {
             type: type.STRING(20),
             allowNull: true,
         },
+        aadhaar_doc: {
+            type: type.STRING,
+            allowNull: true,
+        },
         dob: { type: 'DATE', allowNull: true },
         designation: type.STRING,
         gMapLink: type.STRING,
