@@ -50,7 +50,7 @@ export interface locationData {
 })
 export class QuarterComponent implements OnInit {
 
-  public displayedColumns: string[] = ['Sl', 'allottee_name', 'dept_name', 'designation', 'location', 'sector', 'type', 'qrtr_no', 'action'];
+  public displayedColumns: string[] = ['Sl', 'allottee_name', 'dept_name', 'designation', 'location', 'sector', 'type', 'qrtr_no', 'occupancy', 'action'];
   dataSource !: MatTableDataSource<locationData>
   @ViewChild(MatPaginator) paginator !: MatPaginator;
   @ViewChild(MatSort) sort !: MatSort;
@@ -65,7 +65,9 @@ export class QuarterComponent implements OnInit {
 
   public tempLoc: any[] = [];
 
-  public selectedQuarter = {
+  public selectedQuarter: any = {
+    history_id: null,
+    quarter_unit_id: null,
     id: "",
     allottee_name: '',
     aadhaar_number: '',
@@ -86,6 +88,12 @@ export class QuarterComponent implements OnInit {
     type: '',
     table_from: '',
     status_type: '',
+    occupancy_status: 'Occupied',
+    is_vacant: false,
+    allotted_date: '',
+    vacated_date: '',
+    vacant_remark: '',
+    history_count: 0,
     qrtr_longitude: '',
     qrtr_letitude: '',
     photo_1: '',
@@ -94,6 +102,18 @@ export class QuarterComponent implements OnInit {
     photo_4: '',
     userId: '',
   }
+
+  public occupiedCount: number = 0;
+  public vacantCount: number = 0;
+  public showVacateForm: boolean = false;
+  public isVacating: boolean = false;
+  public vacateForm = {
+    vacated_at: '',
+    vacant_remark: ''
+  };
+  public showHistorySection: boolean = false;
+  public unitHistoryLoading: boolean = false;
+  public unitHistoryList: any[] = [];
 
   public qtr: any = {
     allottee_name: '',
@@ -182,6 +202,7 @@ export class QuarterComponent implements OnInit {
     sec_id: '',
     type: '',
     dept_id: '',
+    occupancy: 'Occupied',
   }
   public apiResponse: any = [];
 
@@ -292,6 +313,10 @@ closeUpdateModal(){
   this.isEditAadhaarExist = false;
   this.editDuplicateQuarterError = '';
   this.isEditDuplicateQuarterExist = false;
+  this.showVacateForm = false;
+  this.isVacating = false;
+  this.showHistorySection = false;
+  this.unitHistoryList = [];
   this.uploadImageObject.aadhaar = null;
   this.uploadImageObject.imageFiles.aadhaar = null;
   this.photoLabels.aadhaar = 'Choose File';
@@ -335,124 +360,35 @@ spiner() {
 
 
   loadData() {
-  this.isLodaing = true;
-  this.spiner();
-  this.loadDuplicateReport();
+    this.isLodaing = true;
+    this.spiner();
+    this.loadDuplicateReport();
 
-  // Step 1: Fetch Quarter data
-  this.QuarterService.getQuarter({}, (quarterData: any) => {
-    const data1 = quarterData.map((item: any) => ({
-      location_name: item["location.loc_name"],
-      loc_id: item["location.id"],
-      sctor_name: item["sector.sctr_name"],
-      sec_id: item["sector.id"],
-      id: item.id,
-      qrtr_type: item.qrtr_type,
-      qrtr_no: item.qrtr_no,
-      allottee_name: item.allottee_name,
-      aadhaar_number: item.aadhaar_number || '',
-      aadhaar_doc: item.aadhaar_doc || '',
-      adhar: '',
-      dob: item.dob || '',
-      designation: item.designation,
-      dept_name: item["department.dept_name"],
-      department_id: item["department.id"],
-      gMapLink: item.gMapLink,
-      allotment_order: item.allotment_order,
-      table_from: "Quarter",
-      qrtr_longitude: item.qrtr_longitude,
-      qrtr_letitude: item.qrtr_letitude,
-      photo_1: item.photo_1,
-      photo_2: item.photo_2,
-      photo_3: item.photo_3,
-      photo_4: item.photo_4,
-      userId: null,
-    }));
-    console.log("count data1",data1);
-    
-    this.data1 = data1;
-
-    // Step 2: Fetch ApprovedApplyData
-    this.QuarterService.getApprovedApplyData({}, (approvedData: any) => {
-      const data2 = approvedData.map((item: any) => ({
-        location_name: item.loc_name,
-        loc_id: item["location.id"],
-        sctor_name: item.sctr_name,
-        sec_id: item["sector.id"],
-        id: item.id,
-        qrtr_type: item.qrtr_type,
-        qrtr_no: item.qrtr_no,
-        allottee_name: item["user.f_name"] + " " + item["user.l_name"],
-        aadhaar_number: item["user.aadhaar_number"] || '',
-        aadhaar_doc: '',
-        adhar: item["user.adhar"] || '',
-        dob: item["user.dob"] || '',
-        designation: item["user.designation"],
-        dept_name: item["user.department.dept_name"],
-        department_id: item["user.department.id"],
-        gMapLink: item.map_loc,
-        allotment_order: item.photo_1,
-        table_from: "Approved_table",
-        userId: item.userId || item["user.id"] || null,
-      }));
-      console.log("count data2",data2);
-      this.data2 = data2;
-
-      // Step 3: Fetch new backend data (example: PendingApplyData)
-      this.QuarterService.getApproveFreshData({}, (pendingData: any) => {
-        const data3 = pendingData.map((item: any) => ({
-          location_name: item.loc_name,
-          loc_id: item["location.id"],
-          sctor_name: item.sctr_name,
-          sec_id: item["sector.id"],
-          id: item.id,
-          qrtr_type: item.qrtr_type,
-          qrtr_no: item.qrtr_no,
-          allottee_name: item["user.f_name"] + " " + item["user.l_name"],
-          aadhaar_number: item["user.aadhaar_number"] || '',
-          aadhaar_doc: '',
-          adhar: item["user.adhar"] || '',
-          dob: item["user.dob"] || '',
-          designation: item["user.designation"],
-          dept_name: item["user.department.dept_name"],
-          department_id: item["user.department.id"],
-          gMapLink: item.map_loc,
-          allotment_order: item.allot_order,
-          photo_1: item.photo_1,
-          photo_2: item.photo_2,
-          photo_3: item.photo_3,
-          photo_4: item.photo_4,
-          table_from: "Alloted_table",
-          status_type: item.status_type,
-          userId: item.userId,
-        }));
-        console.log("count data3",data3);
-        this.data3 = data3;
-
-        // Step 4: Merge all tables
-        this.mergeTables(); // Make sure mergeTables uses data1 + data2 + data3
-        this.isLodaing = false;
-      });
+    this.QuarterService.getQuarterUnits((rows: any) => {
+      this.isLodaing = false;
+      const list = Array.isArray(rows) ? rows : [];
+      this.mergedData = list;
+      this.apiResponse = list;
+      this.occupiedCount = list.filter((item: any) => !item.is_vacant).length;
+      this.vacantCount = list.filter((item: any) => Boolean(item.is_vacant)).length;
+      this.applyTableFilters();
     });
-  });
-  this.isLodaing = false;
-}
-
-mergeTables() {
-  if (this.data1.length > 0 || this.data2.length > 0 || this.data3?.length > 0) {
-    // Step 1: Add table_from field to each dataset
-    const taggedData1 = this.data1.map(item => ({ ...item, table_from: 'data1' }));
-    const taggedData2 = this.data2.map(item => ({ ...item, table_from: 'data2' }));
-    const taggedData3 = this.data3?.map(item => ({ ...item, table_from: 'data3' })) ?? [];
-
-    // Step 2: Merge all datasets
-    this.mergedData = [...taggedData1, ...taggedData2, ...taggedData3];
-
-    // Step 3: Assign to datasource
-    this.apiResponse = this.mergedData;
-    this.dataSource = updateMatTableData(this.dataSource, this.mergedData, this.paginator, this.sort);
   }
-}
+
+  getDocUrl(rawPath: string | null | undefined, tableFrom?: string, userId?: any): string {
+    const val = trimString(rawPath);
+    if (!val) return '';
+    if (val.startsWith('quarter_user/') || val.startsWith('user/')) {
+      return `${this.endpoint}/docs/${val}`;
+    }
+    if (tableFrom === 'data1') {
+      return `${this.endpoint}/docs/quarter_user/${val}`;
+    }
+    if ((tableFrom === 'data2' || tableFrom === 'data3') && userId) {
+      return `${this.endpoint}/docs/user/${userId}_/${val}`;
+    }
+    return `${this.endpoint}/docs/quarter_user/${val}`;
+  }
 
   loadDuplicateReport(): void {
     this.isDuplicatesLoading = true;
@@ -946,8 +882,9 @@ mergeTables() {
 
   checkQuarterDuplicate(mode: 'add' | 'edit' = 'add'): boolean {
     const isEdit = mode === 'edit';
+    const occupiedOnly = (this.mergedData || []).filter((item: any) => !item.is_vacant);
     const match = findLocalQuarterDuplicate(
-      this.mergedData,
+      occupiedOnly,
       isEdit
         ? {
             loc_id: this.selectedQuarter?.loc_id,
@@ -1182,10 +1119,18 @@ mergeTables() {
       const matchSec = !this.filter.sec_id || item.sec_id == this.filter.sec_id;
       const matchType = !this.filter.type || item.qrtr_type === this.filter.type;
       const matchDept = !this.filter.dept_id || item.department_id == this.filter.dept_id;
-      return matchLoc && matchSec && matchType && matchDept;
+      const matchOcc =
+        !this.filter.occupancy ||
+        this.filter.occupancy === 'All' ||
+        (this.filter.occupancy === 'Vacant' ? Boolean(item.is_vacant) : !item.is_vacant);
+      return matchLoc && matchSec && matchType && matchDept && matchOcc;
     });
 
     this.dataSource = updateMatTableData(this.dataSource, filteredData, this.paginator, this.sort);
+  }
+
+  FilterChangeOccupancy($event: any) {
+    this.applyTableFilters();
   }
 
   FilterChangeLocation($event: any) {
@@ -1213,6 +1158,7 @@ mergeTables() {
     this.filter.type = '';
     this.filter.loc_id = '';
     this.filter.dept_id = '';
+    this.filter.occupancy = 'Occupied';
     this.sectorData = [];
 
     this.loadData();
@@ -1221,16 +1167,17 @@ mergeTables() {
 
   downloadPDF() {
     const tableBody = [
-      ['S.No', 'Allottee Name', 'Department Name', 'Designation', 'Location Name', 'Sector Name', 'Quarter Type', 'Quarter Number'],
+      ['S.No', 'Allottee Name', 'Department Name', 'Designation', 'Location Name', 'Sector Name', 'Quarter Type', 'Quarter Number', 'Status'],
       ...this.dataSource.data.map((item: any, index: number) => [
         index + 1,
-        item.allottee_name || '',       // Assuming these fields exist
+        item.allottee_name || '',
         item.dept_name || '',
         item.designation || '',
         item.location_name || '',
         item.sctor_name || '',
         item.qrtr_type || '',
-        item.qrtr_no || ''
+        item.qrtr_no || '',
+        item.is_vacant ? 'Vacant' : 'Occupied'
       ])
     ];
   
@@ -1244,7 +1191,7 @@ mergeTables() {
           style: 'tableStyle',
           table: {
             headerRows: 1,
-            widths: ['auto', '*', '*', '*', '*', '*', '*', '*'], // 7 columns
+            widths: ['auto', '*', '*', '*', '*', '*', '*', '*', 'auto'], // 9 columns
             body: tableBody
           },
           layout: {
@@ -1300,10 +1247,106 @@ mergeTables() {
     this.isEditAadhaarExist = false;
     this.editDuplicateQuarterError = '';
     this.isEditDuplicateQuarterExist = false;
+    this.showVacateForm = false;
+    this.isVacating = false;
+    this.showHistorySection = false;
+    this.unitHistoryList = [];
     this.uploadImageObject.aadhaar = null;
     this.uploadImageObject.imageFiles.aadhaar = null;
     this.photoLabels.aadhaar = 'Choose File';
     this.selectedQuarter = { aadhaar_number: '', aadhaar_doc: '', adhar: '', dob: '', ...row };
+  }
+
+  openVacatePrompt(): void {
+    const today = new Date().toISOString().slice(0, 10);
+    this.vacateForm = {
+      vacated_at: today,
+      vacant_remark: ''
+    };
+    this.showVacateForm = true;
+    this.showHistorySection = false;
+  }
+
+  cancelVacatePrompt(): void {
+    this.showVacateForm = false;
+  }
+
+  confirmVacateQuarter(): void {
+    if (!this.vacateForm.vacated_at) {
+      this.toastr.warning('Please select vacated date.', 'Warning');
+      return;
+    }
+    this.isVacating = true;
+    this.QuarterService.vacateQuarter(
+      {
+        historyId: this.selectedQuarter.history_id || null,
+        table_from: this.selectedQuarter.table_from,
+        id: Number(this.selectedQuarter.id),
+        vacated_at: this.vacateForm.vacated_at,
+        vacant_remark: this.vacateForm.vacant_remark
+      },
+      (res: any) => {
+        this.isVacating = false;
+        if (!res || res.status === false) {
+          this.toastr.error(res?.message || 'Unable to mark quarter as vacant.', 'Error');
+          return;
+        }
+        this.toastr.success(res.message || 'Quarter marked as Vacant.', 'Success');
+        this.showVacateForm = false;
+        const closeBtn = document.getElementById('updateModalClose');
+        if (closeBtn) closeBtn.click();
+        this.loadData();
+      }
+    );
+  }
+
+  toggleHistorySection(): void {
+    if (this.showHistorySection) {
+      this.showHistorySection = false;
+      return;
+    }
+    const unitId = this.selectedQuarter?.quarter_unit_id;
+    if (!unitId) {
+      this.toastr.info('No unit history available until Location, Sector, Type, and Quarter No are assigned.', 'History');
+      return;
+    }
+    this.showHistorySection = true;
+    this.showVacateForm = false;
+    this.unitHistoryLoading = true;
+    this.QuarterService.getQuarterHistory(unitId, (res: any) => {
+      this.unitHistoryLoading = false;
+      if (!res || res.status === false) {
+        this.toastr.error(res?.message || 'Unable to load quarter history.', 'Error');
+        this.unitHistoryList = [];
+        return;
+      }
+      this.unitHistoryList = Array.isArray(res.history) ? res.history : [];
+    });
+  }
+
+  openReallotModal(row: any): void {
+    const closeBtn = document.getElementById('updateModalClose');
+    if (closeBtn) closeBtn.click();
+
+    this.resetFreshForm();
+    this.qtr.loc_id = row.loc_id || '';
+    if (this.qtr.loc_id) {
+      this.QuarterService.getSectorData(this.qtr.loc_id, (callback: any) => {
+        this.sectorData = callback || [];
+        this.qtr.sec_id = row.sec_id || '';
+        this.checkQuarterDuplicate('add');
+      });
+    }
+    this.qtr.type = row.qrtr_type || '';
+    this.qtr.qrtr_no = row.qrtr_no || '';
+    this.qtr.qrtr_longitude = row.qrtr_longitude || '';
+    this.qtr.qrtr_letitude = row.qrtr_letitude || '';
+    this.qtr.gMapLink = row.gMapLink || '';
+
+    const openAddBtn = document.getElementById('openAddQuarterModalBtn');
+    if (openAddBtn) {
+      setTimeout(() => openAddBtn.click(), 180);
+    }
   }
 
   deleteQuarter() {

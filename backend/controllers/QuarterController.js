@@ -1,15 +1,18 @@
 'use strict';
 
-const quarterModel = require('../models').quarter;
-const sectorModel = require('../models').sector;
-const locationModel = require('../models').location;
-const courtCaseModel = require('../models').courtCase;
-const courtCaseImageModel = require('../models').courtCaseImage;
-const departmentModel = require('../models').department;
-const applicationModel = require('../models').application;
-const quarterAllotmentModel = require('../models').quarterAllotment;
-const quarterDeleteRequestModel = require('../models').quarterDeleteRequest;
-const usersModel = require('../models').users;
+const db = require('../models');
+const quarterModel = db.quarter;
+const sectorModel = db.sector;
+const locationModel = db.location;
+const courtCaseModel = db.courtCase;
+const courtCaseImageModel = db.courtCaseImage;
+const departmentModel = db.department;
+const applicationModel = db.application;
+const quarterAllotmentModel = db.quarterAllotment;
+const quarterDeleteRequestModel = db.quarterDeleteRequest;
+const usersModel = db.users;
+const quarterUnitModel = db.quarterUnit;
+const quarterHistoryModel = db.quarterHistory;
 const path = require('path');
 const fs = require('fs');
 const { Op } = require('sequelize');
@@ -26,6 +29,16 @@ const {
   findQuarterDuplicate,
   saveQuarterAadhaar
 } = require('../helpers/quarterDuplicatesHelper');
+const {
+  resolveDocPath,
+  findOrRegisterQuarterUnit,
+  syncUnitOccupancyState,
+  upsertHistoryForSource,
+  vacateOccupancy,
+  fetchUnifiedQuarterList,
+  fetchQuarterUnitsOverview,
+  getQuarterUnitHistory
+} = require('../helpers/quarterRegistryHelper');
 
 // ─── Shared error handler ─────────────────────────────────────────────────────
 function dbError(res, err) {
@@ -118,6 +131,56 @@ module.exports = {
       .catch(err => dbError(res, err));
   },
 
+  async getUnifiedQuarters(req, res) {
+    try {
+      const rows = await fetchUnifiedQuarterList(db);
+      return res.status(200).send(rows);
+    } catch (err) {
+      return dbError(res, err);
+    }
+  },
+
+  async getQuarterUnitsList(req, res) {
+    try {
+      const rows = await fetchQuarterUnitsOverview(db);
+      return res.status(200).send(rows);
+    } catch (err) {
+      return dbError(res, err);
+    }
+  },
+
+  async getQuarterHistory(req, res) {
+    try {
+      const unitId = Number(req.params.unitId);
+      if (!unitId) {
+        return res.status(400).send({ status: false, message: 'Quarter unit ID is required.' });
+      }
+      const data = await getQuarterUnitHistory(db, unitId);
+      if (!data) {
+        return res.status(404).send({ status: false, message: 'Quarter unit not found.' });
+      }
+      return res.status(200).send({ status: true, ...data });
+    } catch (err) {
+      return dbError(res, err);
+    }
+  },
+
+  async vacateQuarter(req, res) {
+    try {
+      const payload = (req.body && req.body.requestObject) || req.body || {};
+      const result = await vacateOccupancy(db, {
+        historyId: payload.historyId || payload.history_id || null,
+        source_type: payload.table_from || payload.source_type || null,
+        source_record_id: payload.id || payload.source_record_id || null,
+        vacated_at: payload.vacated_at || payload.vacated_date,
+        vacant_remark: payload.vacant_remark || payload.remark || ''
+      });
+      return res.status(result.httpStatus).send(result);
+    } catch (err) {
+      return dbError(res, err);
+    }
+  },
+
   async getQuarterDuplicates(req, res) {
     try {
       const report = await fetchQuarterDuplicateReport({
@@ -127,7 +190,9 @@ module.exports = {
         application: applicationModel,
         sector: sectorModel,
         location: locationModel,
-        department: departmentModel
+        department: departmentModel,
+        quarterHistory: quarterHistoryModel,
+        quarterUnit: quarterUnitModel
       });
       return res.status(200).send({ status: true, ...report });
     } catch (err) {
@@ -145,7 +210,8 @@ module.exports = {
           users: usersModel,
           quarter: quarterModel,
           quarterAllotment: quarterAllotmentModel,
-          application: applicationModel
+          application: applicationModel,
+          quarterHistory: quarterHistoryModel
         },
         findAadhaarDuplicate,
         {
@@ -208,7 +274,8 @@ module.exports = {
           {
             quarter: quarterModel,
             quarterAllotment: quarterAllotmentModel,
-            application: applicationModel
+            application: applicationModel,
+            quarterHistory: quarterHistoryModel
           },
           quarterIdentity
         ),
@@ -240,10 +307,27 @@ module.exports = {
         });
       }
 
+      const reg = await findOrRegisterQuarterUnit(db, quarterIdentity, {
+        qrtr_longitude: req.body.qrtr_longitude,
+        qrtr_letitude: req.body.qrtr_letitude,
+        gMapLink: req.body.gMapLink,
+      });
+
+      if (reg.conflict) {
+        cleanupUploadedFiles([allotmentFile, aadhaarFile]);
+        return res.status(400).send({
+          status: false,
+          message: reg.message
+        });
+      }
+
+      const aadhaarFilename = aadhaarFile ? (aadhaarFile.filename || aadhaarFile.originalname) : null;
+      const allotmentFilename = allotmentFile ? (allotmentFile.filename || allotmentFile.originalname) : null;
+
       const project = await quarterModel.create({
         allottee_name: req.body.allottee_name,
         aadhaar_number,
-        aadhaar_doc: aadhaarFile ? (aadhaarFile.filename || aadhaarFile.originalname) : null,
+        aadhaar_doc: aadhaarFilename,
         dob: dobResult.value,
         designation: req.body.designation,
         gMapLink: req.body.gMapLink,
@@ -255,13 +339,30 @@ module.exports = {
         locationId: quarterIdentity.locId,
         departmentId: req.body.department_id,
         status: "1",
-        allotment_order: allotmentFile ? (allotmentFile.filename || allotmentFile.originalname) : null,
+        allotment_order: allotmentFilename,
+      });
+
+      await upsertHistoryForSource(db, {
+        quarterUnitId: reg.unit ? reg.unit.id : null,
+        source_type: 'data1',
+        source_record_id: project.id,
+        allottee_name: req.body.allottee_name,
+        aadhaar_number,
+        aadhaar_doc: resolveDocPath(aadhaarFilename, 'data1', null) || null,
+        dob: dobResult.value,
+        designation: req.body.designation,
+        departmentId: req.body.department_id || null,
+        allotment_order: resolveDocPath(allotmentFilename, 'data1', null) || null,
+        allotted_date: new Date().toISOString().slice(0, 10),
+        is_current: true,
+        status: '1',
       });
 
       return res.status(200).send({
         status: true,
         message: "Quarter added successfully",
         quarterId: project.id,
+        quarterUnitId: reg.unit ? reg.unit.id : null,
         aadhaar_doc: project.aadhaar_doc
       });
     } catch (err) {
@@ -341,9 +442,22 @@ module.exports = {
 
       if (table_from === 'data3') {
         const result = await applicationModel.update({ is_deleted: 'Yes' }, { where: { id: qId } });
+        const hist = await quarterHistoryModel.findOne({ where: { source_type: 'data3', source_record_id: qId }, raw: true });
+        if (hist) {
+          await quarterHistoryModel.update({ status: '0', is_current: false }, { where: { id: hist.id } });
+          if (hist.quarterUnitId) await syncUnitOccupancyState(db, hist.quarterUnitId);
+        }
         return res.status(200).send({ message: 'Updated in data3 table', data: result });
       }
-      const result = await quarterModel.update({ status }, { where: { id: qId } });
+      const targetType = table_from === 'data2' ? 'data2' : 'data1';
+      const result = await (targetType === 'data2'
+        ? quarterAllotmentModel.update({ status: 'Deleted' }, { where: { id: qId } })
+        : quarterModel.update({ status }, { where: { id: qId } }));
+      const hist = await quarterHistoryModel.findOne({ where: { source_type: targetType, source_record_id: qId }, raw: true });
+      if (hist) {
+        await quarterHistoryModel.update({ status: '0', is_current: false }, { where: { id: hist.id } });
+        if (hist.quarterUnitId) await syncUnitOccupancyState(db, hist.quarterUnitId);
+      }
       return res.status(200).send({ message: result });
     } catch (err) {
       return dbError(res, err);
@@ -445,7 +559,8 @@ module.exports = {
           {
             quarter: quarterModel,
             quarterAllotment: quarterAllotmentModel,
-            application: applicationModel
+            application: applicationModel,
+            quarterHistory: quarterHistoryModel
           },
           {
             ...quarterIdentity,
@@ -456,7 +571,6 @@ module.exports = {
         findAadhaarDuplicate(aadhaar_number, { excludeQuarterId: requestData.id }),
         quarterModel.findOne({
           where: { id: requestData.id },
-          attributes: ['id', 'aadhaar_doc'],
           raw: true
         })
       ]);
@@ -489,6 +603,27 @@ module.exports = {
         });
       }
 
+      const reg = await findOrRegisterQuarterUnit(
+        db,
+        quarterIdentity,
+        {
+          qrtr_longitude: requestData.qrtr_longitude,
+          qrtr_letitude: requestData.qrtr_letitude,
+          gMapLink: requestData.gMapLink,
+        },
+        {
+          excludeSourceType: 'data1',
+          excludeSourceId: requestData.id
+        }
+      );
+
+      if (reg.conflict) {
+        return res.status(400).send({
+          status: false,
+          message: reg.message
+        });
+      }
+
       const newData = {
         allottee_name: requestData.allottee_name,
         aadhaar_number,
@@ -511,13 +646,22 @@ module.exports = {
         newData.dob = dobResult.value;
       }
 
-      const updateResult = await quarterModel.update(newData, {
+      await quarterModel.update(newData, {
         where: { id: requestData.id }
       });
 
-      if (updateResult[0] === 0) {
-        return res.status(404).send({ status: false, message: 'Quarter not found or nothing changed.' });
-      }
+      await upsertHistoryForSource(db, {
+        quarterUnitId: reg.unit ? reg.unit.id : null,
+        source_type: 'data1',
+        source_record_id: Number(requestData.id),
+        allottee_name: newData.allottee_name,
+        aadhaar_number,
+        aadhaar_doc: resolveDocPath(existingQuarter.aadhaar_doc, 'data1', null) || null,
+        dob: newData.dob !== undefined ? newData.dob : existingQuarter.dob,
+        designation: newData.designation,
+        departmentId: newData.departmentId || null,
+        allotment_order: resolveDocPath(existingQuarter.allotment_order, 'data1', null) || null,
+      });
 
       return res.status(200).send({ status: true, message: 'Quarter updated successfully.' });
     } catch (err) {
@@ -528,32 +672,59 @@ module.exports = {
 
 
 
-  updatePhoto2(req, res) {
-    const savedFilename = req.file ? (req.file.filename || req.file.originalname) : null;
-    if (!savedFilename) {
-      return res.status(400).send({ status: false, message: 'File is required' });
-    }
-    let fieldObj = null;
-    if (req.body.photo_number == "Allot") fieldObj = { allotment_order: savedFilename };
-    else if (req.body.photo_number == "aadhaar") fieldObj = { aadhaar_doc: savedFilename };
-    else if (req.body.photo_number == "photo1") fieldObj = { photo_1: savedFilename };
-    else if (req.body.photo_number == "photo2") fieldObj = { photo_2: savedFilename };
-    else if (req.body.photo_number == "photo3") fieldObj = { photo_3: savedFilename };
-    else if (req.body.photo_number == "photo4") fieldObj = { photo_4: savedFilename };
+  async updatePhoto2(req, res) {
+    try {
+      const savedFilename = req.file ? (req.file.filename || req.file.originalname) : null;
+      if (!savedFilename) {
+        return res.status(400).send({ status: false, message: 'File is required' });
+      }
+      let fieldObj = null;
+      let unitFieldObj = null;
+      let histFieldObj = null;
+      const docPath = resolveDocPath(savedFilename, 'data1', null);
 
-    if (!fieldObj) {
-      return res.status(400).send({ status: false, message: 'Invalid photo number' });
-    }
+      if (req.body.photo_number == "Allot") {
+        fieldObj = { allotment_order: savedFilename };
+        histFieldObj = { allotment_order: docPath };
+      } else if (req.body.photo_number == "aadhaar") {
+        fieldObj = { aadhaar_doc: savedFilename };
+        histFieldObj = { aadhaar_doc: docPath };
+      } else if (req.body.photo_number == "photo1") {
+        fieldObj = { photo_1: savedFilename };
+        unitFieldObj = { photo_1: docPath };
+      } else if (req.body.photo_number == "photo2") {
+        fieldObj = { photo_2: savedFilename };
+        unitFieldObj = { photo_2: docPath };
+      } else if (req.body.photo_number == "photo3") {
+        fieldObj = { photo_3: savedFilename };
+        unitFieldObj = { photo_3: docPath };
+      } else if (req.body.photo_number == "photo4") {
+        fieldObj = { photo_4: savedFilename };
+        unitFieldObj = { photo_4: docPath };
+      }
 
-    quarterModel
-      .update(fieldObj, {
-        where: {
-          id: req.body.dbid
+      if (!fieldObj) {
+        return res.status(400).send({ status: false, message: 'Invalid photo number' });
+      }
+
+      await quarterModel.update(fieldObj, { where: { id: req.body.dbid } });
+
+      const histRow = await quarterHistoryModel.findOne({
+        where: { source_type: 'data1', source_record_id: req.body.dbid },
+        raw: true
+      });
+      if (histRow) {
+        if (histFieldObj) {
+          await quarterHistoryModel.update(histFieldObj, { where: { id: histRow.id } });
         }
-      })
-      .then(() => {
-        return res.status(200).send({ status: true, message: req.body.dbid, filename: savedFilename });
-      })
-      .catch(err => dbError(res, err));
+        if (unitFieldObj && histRow.quarterUnitId) {
+          await quarterUnitModel.update(unitFieldObj, { where: { id: histRow.quarterUnitId } });
+        }
+      }
+
+      return res.status(200).send({ status: true, message: req.body.dbid, filename: docPath });
+    } catch (err) {
+      return dbError(res, err);
+    }
   },
 };

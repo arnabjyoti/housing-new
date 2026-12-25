@@ -1,0 +1,341 @@
+<div class="content-wrapper">
+  <div class="content-header">
+    <div class="container-fluid">
+      <div class="row mb-2 align-items-center">
+        <div class="col-sm-6">
+          <h1 class="m-0">Quarter List &amp; History</h1>
+        </div>
+        <div class="col-sm-6">
+          <ol class="breadcrumb float-sm-right">
+            <li class="breadcrumb-item"><a routerLink="/home">Home</a></li>
+            <li class="breadcrumb-item active">Quarter List &amp; History</li>
+          </ol>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section class="content">
+    <div class="container-fluid">
+      <!-- Summary Cards -->
+      <div class="row mb-3">
+        <div class="col-md-3 col-sm-6 mb-2">
+          <div class="summary-card card-total" (click)="setQuickOccupancy('All')">
+            <div class="summary-label">Total Quarters</div>
+            <div class="summary-value">{{ summary.total }}</div>
+            <div class="summary-sub">Registered physical units</div>
+          </div>
+        </div>
+        <div class="col-md-3 col-sm-6 mb-2">
+          <div class="summary-card card-occupied" (click)="setQuickOccupancy('Occupied')">
+            <div class="summary-label">Occupied</div>
+            <div class="summary-value text-success">{{ summary.occupied }}</div>
+            <div class="summary-sub">Currently allotted</div>
+          </div>
+        </div>
+        <div class="col-md-3 col-sm-6 mb-2">
+          <div class="summary-card card-vacant" (click)="setQuickOccupancy('Vacant')">
+            <div class="summary-label">Vacant</div>
+            <div class="summary-value text-warning">{{ summary.vacant }}</div>
+            <div class="summary-sub">Available for re-allotment</div>
+          </div>
+        </div>
+        <div class="col-md-3 col-sm-6 mb-2">
+          <div class="summary-card card-history" [class.active-card]="filters.historyOnly" (click)="toggleHistoryOnly()">
+            <div class="summary-label">With Past History</div>
+            <div class="summary-value text-info">{{ summary.withHistory }}</div>
+            <div class="summary-sub">Quarters with prior occupants</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filter Bar & Table -->
+      <div class="card mat-elevation-z4">
+        <div class="card-body pb-2">
+          <div class="form-row align-items-end">
+            <div class="form-group col-md-3">
+              <label class="small font-weight-bold mb-1">Search</label>
+              <input type="text" class="form-control form-control-sm"
+                placeholder="Quarter no, location, allottee, Aadhaar..."
+                [(ngModel)]="filters.search" (input)="applyFilters()">
+            </div>
+            <div class="form-group col-md-2">
+              <label class="small font-weight-bold mb-1">Location</label>
+              <select class="form-control form-control-sm" [(ngModel)]="filters.loc_id" (change)="onLocationChange()">
+                <option value="">All Locations</option>
+                <option *ngFor="let loc of locationList" [value]="loc.id">{{ loc.loc_name }}</option>
+              </select>
+            </div>
+            <div class="form-group col-md-2">
+              <label class="small font-weight-bold mb-1">Sector</label>
+              <select class="form-control form-control-sm" [(ngModel)]="filters.sec_id"
+                [disabled]="!filters.loc_id" (change)="applyFilters()">
+                <option value="">{{ filters.loc_id ? 'All Sectors' : 'Select Location first' }}</option>
+                <option *ngFor="let sec of sectorList" [value]="sec.id">{{ sec.sctr_name }}</option>
+              </select>
+            </div>
+            <div class="form-group col-md-2">
+              <label class="small font-weight-bold mb-1">Quarter Type</label>
+              <select class="form-control form-control-sm" [(ngModel)]="filters.qrtr_type" (change)="applyFilters()">
+                <option value="">All Types</option>
+                <option *ngFor="let t of quarterTypes" [value]="t">{{ t }}</option>
+              </select>
+            </div>
+            <div class="form-group col-md-2">
+              <label class="small font-weight-bold mb-1">Status</label>
+              <select class="form-control form-control-sm" [(ngModel)]="filters.occupancy" (change)="applyFilters()">
+                <option value="All">All ({{ summary.total }})</option>
+                <option value="Occupied">Occupied ({{ summary.occupied }})</option>
+                <option value="Vacant">Vacant ({{ summary.vacant }})</option>
+              </select>
+            </div>
+            <div class="form-group col-md-1">
+              <button type="button" class="btn btn-sm btn-outline-secondary btn-block" (click)="resetFilters()">
+                Reset
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <table matSort mat-table [dataSource]="dataSource" class="w-100">
+            <ng-container matColumnDef="sl">
+              <th mat-header-cell *matHeaderCellDef class="text-center">Sl. No.</th>
+              <td mat-cell *matCellDef="let element; let i = index" class="text-center">
+                {{ (paginator?.pageIndex || 0) * (paginator?.pageSize || 10) + (i + 1) }}
+              </td>
+            </ng-container>
+
+            <ng-container matColumnDef="location_name">
+              <th mat-sort-header mat-header-cell *matHeaderCellDef>Location</th>
+              <td mat-cell *matCellDef="let element">{{ element.location_name }}</td>
+            </ng-container>
+
+            <ng-container matColumnDef="sctor_name">
+              <th mat-sort-header mat-header-cell *matHeaderCellDef>Sector</th>
+              <td mat-cell *matCellDef="let element">{{ element.sctor_name }}</td>
+            </ng-container>
+
+            <ng-container matColumnDef="qrtr_type">
+              <th mat-sort-header mat-header-cell *matHeaderCellDef>Qtr Type</th>
+              <td mat-cell *matCellDef="let element">{{ element.qrtr_type }}</td>
+            </ng-container>
+
+            <ng-container matColumnDef="qrtr_no">
+              <th mat-sort-header mat-header-cell *matHeaderCellDef>Qtr No.</th>
+              <td mat-cell *matCellDef="let element"><strong>{{ element.qrtr_no }}</strong></td>
+            </ng-container>
+
+            <ng-container matColumnDef="occupancy_status">
+              <th mat-sort-header mat-header-cell *matHeaderCellDef class="text-center">Status</th>
+              <td mat-cell *matCellDef="let element" class="text-center">
+                <span class="badge" [ngClass]="element.is_vacant ? 'badge-warning' : 'badge-success'">
+                  {{ element.occupancy_status }}
+                </span>
+              </td>
+            </ng-container>
+
+            <ng-container matColumnDef="current_allottee">
+              <th mat-sort-header mat-header-cell *matHeaderCellDef>Current / Last Allottee</th>
+              <td mat-cell *matCellDef="let element">
+                <div>{{ element.current_allottee }}</div>
+                <small class="text-muted" *ngIf="element.is_vacant && element.vacated_date">
+                  Vacated: {{ element.vacated_date | date:'dd-MM-yyyy' }}
+                </small>
+                <small class="text-muted" *ngIf="!element.is_vacant && element.dept_name && element.dept_name !== '-'">
+                  {{ element.dept_name }}
+                </small>
+              </td>
+            </ng-container>
+
+            <ng-container matColumnDef="history_count">
+              <th mat-sort-header mat-header-cell *matHeaderCellDef class="text-center">Stays / History</th>
+              <td mat-cell *matCellDef="let element" class="text-center">
+                <span class="badge badge-info">{{ element.history_count }}</span>
+                <small class="text-muted d-block" *ngIf="element.past_count > 0">
+                  {{ element.past_count }} past
+                </small>
+              </td>
+            </ng-container>
+
+            <ng-container matColumnDef="action">
+              <th mat-header-cell *matHeaderCellDef class="text-center">Action</th>
+              <td mat-cell *matCellDef="let row" class="text-center">
+                <button type="button" class="btn btn-sm btn-primary text-nowrap"
+                  data-toggle="modal" data-target="#quarterUnitHistoryModal"
+                  (click)="openUnitDetails(row)">
+                  <i class="fas fa-history mr-1"></i> Details &amp; History
+                </button>
+              </td>
+            </ng-container>
+
+            <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+            <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
+          </table>
+        </div>
+
+        <div class="p-3 text-center text-muted" *ngIf="isLoading">
+          Loading quarters...
+        </div>
+        <div class="p-3 text-center text-muted" *ngIf="!isLoading && dataSource.data.length === 0">
+          No quarters match the selected filters.
+        </div>
+
+        <mat-paginator [pageSizeOptions]="[10, 25, 50, 100]" showFirstLastButtons
+          aria-label="Select page of quarters">
+        </mat-paginator>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- Quarter Unit Details & Complete History Modal -->
+<div class="modal fade" id="quarterUnitHistoryModal" tabindex="-1" role="dialog" aria-hidden="true">
+  <div class="modal-dialog modal-xl" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">
+          <i class="fas fa-building mr-2 text-primary"></i>
+          Quarter Details &amp; Occupancy History
+          <span *ngIf="unitDetails" class="ml-2 badge"
+            [ngClass]="unitDetails.occupancy_status === 'Vacant' ? 'badge-warning' : 'badge-success'">
+            {{ unitDetails.occupancy_status }}
+          </span>
+        </h5>
+        <button type="button" class="close" data-dismiss="modal" aria-label="Close" (click)="closeModal()">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div *ngIf="historyLoading" class="text-center py-4 text-muted">
+          Loading quarter details and history...
+        </div>
+
+        <ng-container *ngIf="!historyLoading && unitDetails">
+          <!-- Physical Quarter Metadata -->
+          <div class="card mb-3">
+            <div class="card-header bg-light py-2 font-weight-bold">
+              Physical Quarter Information
+            </div>
+            <div class="card-body py-2">
+              <div class="row">
+                <div class="col-md-3 mb-2">
+                  <small class="text-muted d-block">Location</small>
+                  <strong>{{ unitDetails.location_name }}</strong>
+                </div>
+                <div class="col-md-3 mb-2">
+                  <small class="text-muted d-block">Sector</small>
+                  <strong>{{ unitDetails.sctor_name }}</strong>
+                </div>
+                <div class="col-md-3 mb-2">
+                  <small class="text-muted d-block">Quarter Type</small>
+                  <strong>{{ unitDetails.qrtr_type }}</strong>
+                </div>
+                <div class="col-md-3 mb-2">
+                  <small class="text-muted d-block">Quarter Number</small>
+                  <strong>{{ unitDetails.qrtr_no }}</strong>
+                </div>
+                <div class="col-md-3 mb-2" *ngIf="unitDetails.qrtr_longitude">
+                  <small class="text-muted d-block">Longitude</small>
+                  <span>{{ unitDetails.qrtr_longitude }}</span>
+                </div>
+                <div class="col-md-3 mb-2" *ngIf="unitDetails.qrtr_letitude">
+                  <small class="text-muted d-block">Latitude</small>
+                  <span>{{ unitDetails.qrtr_letitude }}</span>
+                </div>
+                <div class="col-md-6 mb-2" *ngIf="unitDetails.gMapLink">
+                  <small class="text-muted d-block">Google Map</small>
+                  <a target="_blank" [href]="unitDetails.gMapLink">{{ unitDetails.gMapLink }}</a>
+                </div>
+              </div>
+
+              <div class="mt-2"
+                *ngIf="unitDetails.photo_1 || unitDetails.photo_2 || unitDetails.photo_3 || unitDetails.photo_4">
+                <small class="text-muted d-block mb-1">Building Photos:</small>
+                <a *ngIf="unitDetails.photo_1" target="_blank" [href]="getDocUrl(unitDetails.photo_1)"
+                  class="btn btn-xs btn-outline-secondary mr-1">Photo 1</a>
+                <a *ngIf="unitDetails.photo_2" target="_blank" [href]="getDocUrl(unitDetails.photo_2)"
+                  class="btn btn-xs btn-outline-secondary mr-1">Photo 2</a>
+                <a *ngIf="unitDetails.photo_3" target="_blank" [href]="getDocUrl(unitDetails.photo_3)"
+                  class="btn btn-xs btn-outline-secondary mr-1">Photo 3</a>
+                <a *ngIf="unitDetails.photo_4" target="_blank" [href]="getDocUrl(unitDetails.photo_4)"
+                  class="btn btn-xs btn-outline-secondary">Photo 4</a>
+              </div>
+            </div>
+          </div>
+
+          <!-- Occupancy Timeline -->
+          <div class="card mb-0">
+            <div class="card-header bg-light py-2 d-flex justify-content-between align-items-center">
+              <strong>Occupancy History ({{ unitHistory.length }})</strong>
+            </div>
+            <div class="card-body p-0">
+              <div *ngIf="unitHistory.length === 0" class="p-3 text-center text-muted">
+                No occupancy history recorded for this quarter yet.
+              </div>
+              <div class="table-responsive" *ngIf="unitHistory.length > 0">
+                <table class="table table-sm table-bordered table-hover mb-0">
+                  <thead class="thead-light">
+                    <tr>
+                      <th>#</th>
+                      <th>Status</th>
+                      <th>Allottee &amp; DOB</th>
+                      <th>Aadhaar</th>
+                      <th>Dept &amp; Designation</th>
+                      <th>Dates &amp; Remark</th>
+                      <th>Documents</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr *ngFor="let h of unitHistory; let idx = index">
+                      <td class="align-middle text-center">{{ idx + 1 }}</td>
+                      <td class="align-middle text-nowrap">
+                        <span class="badge" [ngClass]="h.is_current ? 'badge-success' : 'badge-secondary'">
+                          {{ h.is_current ? 'Current' : 'Vacated' }}
+                        </span>
+                        <small class="d-block text-muted">{{ h.source_label }}</small>
+                      </td>
+                      <td class="align-middle">
+                        <strong>{{ h.allottee_name }}</strong>
+                        <small class="d-block text-muted" *ngIf="h.dob">DOB: {{ h.dob | date:'dd-MM-yyyy' }}</small>
+                      </td>
+                      <td class="align-middle text-nowrap">{{ h.aadhaar_number || '-' }}</td>
+                      <td class="align-middle">
+                        {{ h.dept_name || '-' }}
+                        <small class="d-block text-muted" *ngIf="h.designation && h.designation !== '-'">
+                          {{ h.designation }}
+                        </small>
+                      </td>
+                      <td class="align-middle">
+                        <small class="d-block" *ngIf="h.allotted_date">
+                          Allotted: {{ h.allotted_date | date:'dd-MM-yyyy' }}
+                        </small>
+                        <small class="d-block text-danger" *ngIf="h.vacated_date">
+                          Vacated: {{ h.vacated_date | date:'dd-MM-yyyy' }}
+                        </small>
+                        <small class="d-block text-muted" *ngIf="h.vacant_remark">
+                          Remark: {{ h.vacant_remark }}
+                        </small>
+                        <span class="text-muted" *ngIf="!h.allotted_date && !h.vacated_date && !h.vacant_remark">-</span>
+                      </td>
+                      <td class="align-middle text-nowrap">
+                        <a *ngIf="h.allotment_order" target="_blank" [href]="getDocUrl(h.allotment_order)"
+                          class="btn btn-xs btn-outline-primary mr-1">Order</a>
+                        <a *ngIf="h.aadhaar_doc" target="_blank" [href]="getDocUrl(h.aadhaar_doc)"
+                          class="btn btn-xs btn-outline-info">Aadhaar</a>
+                        <span class="text-muted" *ngIf="!h.allotment_order && !h.aadhaar_doc">-</span>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </ng-container>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-dismiss="modal" (click)="closeModal()">Close</button>
+      </div>
+    </div>
+  </div>
+</div>

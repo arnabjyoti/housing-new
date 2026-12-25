@@ -184,6 +184,13 @@
           </div>
         </div>
 
+        <!-- Quarter List & History Tab -->
+        <a routerLink="/quarter-history-list" class="nav-item" routerLinkActive="active"
+          (click)="closeMobileSidebar()">
+          <span class="nav-icon"><i class="fas fa-clipboard-list"></i></span>
+          <span class="nav-label">Quarter List &amp; History</span>
+        </a>
+
         <!-- SuperAdmin Deletions -->
         <ng-container *ngIf="user?.role === 'admin' && user?.accessKeyword === 'SuperAdmin'">
           <a routerLink="/quarter-delete-requests" class="nav-item" routerLinkActive="active"

@@ -268,7 +268,7 @@ function buildQuarterDuplicateReport({ quarterRows = [], allotmentRows = [], app
  * Fetch active records from DB models and compute both Aadhaar and Quarter duplicate reports.
  */
 async function fetchQuarterDuplicateReport(models) {
-  const [usersRows, quarterRows, allotmentRows, applicationRows] = await Promise.all([
+  const [usersRows, quarterRowsAll, allotmentRowsAll, applicationRowsAll, nonCurrentHistories] = await Promise.all([
     models.users.findAll({
       where: { aadhaar_number: { [Op.ne]: null } },
       attributes: ['id', 'f_name', 'l_name', 'email', 'phone_no', 'aadhaar_number'],
@@ -323,8 +323,23 @@ async function fetchQuarterDuplicateReport(models) {
         [Sequelize.col('sector.sctr_name'), 'sctr_name'],
         [Sequelize.col('location.loc_name'), 'loc_name']
       ]
-    })
+    }),
+    models.quarterHistory && typeof models.quarterHistory.findAll === 'function'
+      ? models.quarterHistory.findAll({
+          where: { [Op.or]: [{ is_current: false }, { status: { [Op.ne]: '1' } }] },
+          attributes: ['source_type', 'source_record_id'],
+          raw: true
+        })
+      : Promise.resolve([])
   ]);
+
+  const inactiveKeys = new Set(
+    (nonCurrentHistories || []).map((h) => `${h.source_type}#${h.source_record_id}`)
+  );
+
+  const quarterRows = quarterRowsAll.filter((r) => !inactiveKeys.has(`data1#${r.id}`));
+  const allotmentRows = allotmentRowsAll.filter((r) => !inactiveKeys.has(`data2#${r.id}`));
+  const applicationRows = applicationRowsAll.filter((r) => !inactiveKeys.has(`data3#${r.id}`));
 
   return {
     aadhaar: buildAadhaarDuplicateReport({ usersRows, quarterRows }),
@@ -437,13 +452,31 @@ async function findQuarterDuplicate(models, query = {}) {
     sectorId: secId
   };
 
+  let inactiveByType = { data1: [], data2: [], data3: [] };
+  if (models.quarterHistory && typeof models.quarterHistory.findAll === 'function') {
+    const inactiveRows = await models.quarterHistory.findAll({
+      where: { [Op.or]: [{ is_current: false }, { status: { [Op.ne]: '1' } }] },
+      attributes: ['source_type', 'source_record_id'],
+      raw: true
+    });
+    for (const row of inactiveRows) {
+      if (inactiveByType[row.source_type] && row.source_record_id) {
+        inactiveByType[row.source_type].push(row.source_record_id);
+      }
+    }
+  }
+
   const quarterWhere = {
     ...baseWhere,
     status: 1,
     [Op.and]: normalizedMatchClauses
   };
+  const excludedData1 = [...inactiveByType.data1];
   if (excludeTable === 'data1' && excludeId !== null && excludeId !== undefined && excludeId !== '') {
-    quarterWhere.id = { [Op.ne]: excludeId };
+    excludedData1.push(excludeId);
+  }
+  if (excludedData1.length > 0) {
+    quarterWhere.id = { [Op.notIn]: excludedData1 };
   }
 
   const allotmentWhere = {
@@ -451,8 +484,12 @@ async function findQuarterDuplicate(models, query = {}) {
     status: 'Approved',
     [Op.and]: normalizedMatchClauses
   };
+  const excludedData2 = [...inactiveByType.data2];
   if (excludeTable === 'data2' && excludeId !== null && excludeId !== undefined && excludeId !== '') {
-    allotmentWhere.id = { [Op.ne]: excludeId };
+    excludedData2.push(excludeId);
+  }
+  if (excludedData2.length > 0) {
+    allotmentWhere.id = { [Op.notIn]: excludedData2 };
   }
 
   const applicationWhere = {
@@ -463,8 +500,12 @@ async function findQuarterDuplicate(models, query = {}) {
       ...normalizedMatchClauses
     ]
   };
+  const excludedData3 = [...inactiveByType.data3];
   if (excludeTable === 'data3' && excludeId !== null && excludeId !== undefined && excludeId !== '') {
-    applicationWhere.id = { [Op.ne]: excludeId };
+    excludedData3.push(excludeId);
+  }
+  if (excludedData3.length > 0) {
+    applicationWhere.id = { [Op.notIn]: excludedData3 };
   }
 
   const [existingQuarter, existingAllotment, existingApplication] = await Promise.all([
@@ -594,6 +635,13 @@ async function saveQuarterAadhaar(
         savedQuarterDoc = aadhaarDocFilename;
       }
       await models.quarter.update(updateFields, { where: { id: excludeQuarterId, status: 1 } });
+      if (models.quarterHistory && typeof models.quarterHistory.update === 'function') {
+        const histUpdate = { aadhaar_number: aadhaar };
+        if (savedQuarterDoc) histUpdate.aadhaar_doc = `quarter_user/${savedQuarterDoc}`;
+        await models.quarterHistory.update(histUpdate, {
+          where: { source_type: 'data1', source_record_id: excludeQuarterId }
+        });
+      }
     } else {
       const updateFields = { aadhaar_number: aadhaar };
       if (aadhaarDocFilename) {
@@ -606,6 +654,13 @@ async function saveQuarterAadhaar(
         }
       }
       await models.users.update(updateFields, { where: { id: excludeUserId } });
+      if (models.quarterHistory && typeof models.quarterHistory.update === 'function') {
+        const histUpdate = { aadhaar_number: aadhaar };
+        if (savedUserDoc) histUpdate.aadhaar_doc = `user/${excludeUserId}_/${savedUserDoc}`;
+        await models.quarterHistory.update(histUpdate, {
+          where: { source_type: table_from, source_record_id: id }
+        });
+      }
     }
   } catch (err) {
     if (err && (err.name === 'SequelizeUniqueConstraintError' || err.code === 'ER_DUP_ENTRY')) {

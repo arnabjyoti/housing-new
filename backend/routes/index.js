@@ -108,6 +108,14 @@ module.exports = (app) => {
 	//quarter
 	app.get('/api/getQuarter', QuarterController.getQuarter);
 
+	app.get('/api/getQuarterUnits', QuarterController.getUnifiedQuarters);
+
+	app.get('/api/getQuarterUnitsList', QuarterController.getQuarterUnitsList);
+
+	app.get('/api/quarterHistory/:unitId', QuarterController.getQuarterHistory);
+
+	app.post('/api/vacateQuarter', QuarterController.vacateQuarter);
+
 	app.get('/api/getQuarterDuplicates', QuarterController.getQuarterDuplicates);
 
 	app.post('/api/updateQuarterAadhaar', QuarterController.upload_config.single('file'), handleUploadError, QuarterController.updateQuarterAadhaar);

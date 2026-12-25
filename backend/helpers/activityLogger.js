@@ -53,6 +53,7 @@ const EXACT_ROUTE_MAP = new Map([
   ['/api/updateQuarter', { module: 'Quarter Master', action: 'UPDATE_QUARTER', label: 'updated quarter record' }],
   ['/api/updateQuarterData', { module: 'Quarter Master', action: 'UPDATE_QUARTER', label: 'updated quarter master record' }],
   ['/api/updateQuarterAadhaar', { module: 'Quarter Master', action: 'UPDATE_QUARTER_AADHAAR', label: 'inserted Aadhaar number on quarter record' }],
+  ['/api/vacateQuarter', { module: 'Quarter Master', action: 'VACATE_QUARTER', label: 'marked a quarter as vacant' }],
   ['/api/updatePhoto2', { module: 'Quarter Master', action: 'UPLOAD_QUARTER_PHOTO', label: 'uploaded quarter photo/document' }],
   ['/api/deleteQuarter', { module: 'Quarter Master', action: 'REQUEST_DELETE_QUARTER', label: 'submitted quarter deletion action' }],
   ['/api/reviewQuarterDeleteRequest', { module: 'Deletion Approval', action: 'REVIEW_QUARTER_DELETE', label: 'reviewed quarter deletion request' }],
@@ -393,6 +394,12 @@ const DESCRIPTION_BUILDERS = {
     const source = payload.table_from === 'data2' ? 'Quarter Renewal' : (payload.table_from === 'data3' ? 'Fresh Application' : 'Quarter Master');
     const idLabel = cleanStr(payload.id) || '?';
     return `${actorLabel} inserted Aadhaar number for ${source} (ID ${idLabel}).`;
+  },
+  '/api/vacateQuarter': ({ actorLabel, payload }) => {
+    const source = payload.table_from === 'data2' ? 'Quarter Renewal' : (payload.table_from === 'data3' ? 'Fresh Application' : 'Quarter Master');
+    const idLabel = cleanStr(payload.id || payload.historyId) || '?';
+    const dateStr = cleanStr(payload.vacated_at || payload.vacated_date);
+    return `${actorLabel} marked quarter as Vacant for ${source} (ID ${idLabel})${dateStr ? ` on ${dateStr}` : ''}.`;
   },
   '/api/updatePhoto2': ({ actorLabel, payload, files }) => {
     const fileLabel = files[0] ? ` (${files[0].filename})` : '';

@@ -41,6 +41,10 @@ module.exports = (sequelize, type) => {
         upload_signed_copy: type.STRING,
         status: type.STRING,
         remark: type.STRING,
+        quarterUnitId: {
+            type: type.INTEGER,
+            allowNull: true,
+        },
     },
     {}
     );
@@ -48,6 +52,7 @@ module.exports = (sequelize, type) => {
         quarterAllotment.belongsTo(models.sector);
         quarterAllotment.belongsTo(models.location);
         quarterAllotment.belongsTo(models.users);
+        quarterAllotment.belongsTo(models.quarterUnit, { foreignKey: 'quarterUnitId', constraints: false });
     };
     return quarterAllotment;
 };

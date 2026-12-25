@@ -1,12 +1,14 @@
 'use strict';
 
-const departmentModel = require('../models').department;
-const quarterAllotmentModel = require('../models').quarterAllotment;
-const quarterModel = require('../models').quarter;
-const applicationModel = require('../models').application;
-const sectorModel = require('../models').sector;
-const locationModel = require('../models').location;
-const usersModel = require('../models').users;
+const db = require('../models');
+const departmentModel = db.department;
+const quarterAllotmentModel = db.quarterAllotment;
+const quarterModel = db.quarter;
+const applicationModel = db.application;
+const sectorModel = db.sector;
+const locationModel = db.location;
+const usersModel = db.users;
+const quarterHistoryModel = db.quarterHistory;
 const path = require('path');
 const ExifImage = require('exif').ExifImage;
 const { Op } = require('sequelize');
@@ -17,6 +19,11 @@ const config = require(path.join(__dirname, '/../config/config.json'))[env];
 
 const { createUploadConfig, createEntityDirectory } = require('../helpers/fileUploadHelper');
 const { normalizeQuarterIdentity, findQuarterDuplicate } = require('../helpers/quarterDuplicatesHelper');
+const {
+  resolveDocPath,
+  findOrRegisterQuarterUnit,
+  upsertHistoryForSource
+} = require('../helpers/quarterRegistryHelper');
 
 // ─── Multer config ────────────────────────────────────────────────────────────
 const upload_config = createUploadConfig({
@@ -258,15 +265,95 @@ module.exports = {
   },
 
   // ── Accept / Reject ────────────────────────────────────────────────────────
-  acceptQuarterRenewal(req, res) {
-    const r = req.body.requestObject;
-    quarterAllotmentModel
-      .update(
+  async acceptQuarterRenewal(req, res) {
+    try {
+      const r = req.body.requestObject;
+      const existing = await quarterAllotmentModel.findByPk(r.rqstId, {
+        include: [{ model: usersModel, required: false }],
+        raw: true
+      });
+      if (!existing) {
+        return res.status(404).send({ status: false, message: 'Quarter renewal record not found.' });
+      }
+
+      let quarterUnitId = existing.quarterUnitId || null;
+      if (r.status === 'Approved') {
+        const userId = existing.userId || existing['user.id'] || null;
+        const reg = await findOrRegisterQuarterUnit(
+          db,
+          {
+            loc_id: existing.locationId,
+            sec_id: existing.sectorId,
+            qrtr_type: existing.qrtr_type,
+            qrtr_no: existing.qrtr_no
+          },
+          {
+            qrtr_longitude: existing.qrtr_longitude,
+            qrtr_letitude: existing.qrtr_letitude,
+            gMapLink: r.map_loc || existing.map_loc,
+            photo_1: resolveDocPath(existing.photo_1, 'data2', userId),
+            photo_2: resolveDocPath(existing.photo_2, 'data2', userId),
+            photo_3: resolveDocPath(existing.photo_3, 'data2', userId),
+            photo_4: resolveDocPath(existing.photo_4, 'data2', userId)
+          },
+          {
+            excludeSourceType: 'data2',
+            excludeSourceId: existing.id,
+            allowBlankIdentity: true,
+            allowSameAadhaarTransition: true,
+            aadhaarNumber: existing['user.aadhaar_number']
+          }
+        );
+
+        if (reg.conflict) {
+          return res.status(400).send({ status: false, message: reg.message });
+        }
+        quarterUnitId = reg.unit ? reg.unit.id : null;
+
+        await quarterAllotmentModel.update(
+          {
+            map_loc: r.map_loc,
+            status: r.status,
+            remark: r.remark,
+            startDate: r.startDate,
+            renewalDate: r.renewalDate,
+            quarterUnitId
+          },
+          { where: { id: r.rqstId } }
+        );
+
+        const allotteeName = existing['user.id']
+          ? `${existing['user.f_name'] || ''} ${existing['user.l_name'] || ''}`.trim()
+          : '';
+
+        await upsertHistoryForSource(db, {
+          quarterUnitId,
+          source_type: 'data2',
+          source_record_id: Number(r.rqstId),
+          userId,
+          allottee_name: allotteeName || null,
+          aadhaar_number: existing['user.aadhaar_number'] || null,
+          aadhaar_doc: resolveDocPath(existing['user.adhar'], 'data2', userId) || null,
+          dob: existing['user.dob'] || null,
+          designation: existing['user.designation'] || null,
+          departmentId: existing['user.departmentId'] || null,
+          allotment_order: resolveDocPath(existing.allot_order || existing.photo_1, 'data2', userId) || null,
+          allotted_date: r.startDate || existing.applyDate || null,
+          is_current: true,
+          status: '1'
+        });
+
+        return res.status(200).send({ status: true, message: r.rqstId });
+      }
+
+      await quarterAllotmentModel.update(
         { map_loc: r.map_loc, status: r.status, remark: r.remark, startDate: r.startDate, renewalDate: r.renewalDate },
         { where: { id: r.rqstId } }
-      )
-      .then(() => res.status(200).send({ status: true, message: r.rqstId }))
-      .catch(err => dbError(res, err));
+      );
+      return res.status(200).send({ status: true, message: r.rqstId });
+    } catch (err) {
+      return dbError(res, err);
+    }
   },
 
   rejectQuarterRenewal(req, res) {
@@ -345,7 +432,8 @@ module.exports = {
           {
             quarter: quarterModel,
             quarterAllotment: quarterAllotmentModel,
-            application: applicationModel
+            application: applicationModel,
+            quarterHistory: quarterHistoryModel
           },
           {
             ...quarterIdentity,
@@ -380,6 +468,34 @@ module.exports = {
       if (requestData.s_t !== undefined) newData.s_t = requestData.s_t;
       if (requestData.qtr_extnd !== undefined) newData.qtr_extnd = requestData.qtr_extnd;
       if (requestData.type_of_strc !== undefined) newData.type_of_strc = requestData.type_of_strc;
+
+      if (existingRow.status === 'Approved') {
+        const reg = await findOrRegisterQuarterUnit(
+          db,
+          quarterIdentity,
+          {
+            qrtr_longitude: requestData.qrtr_longitude !== undefined ? requestData.qrtr_longitude : existingRow.qrtr_longitude,
+            qrtr_letitude: requestData.qrtr_letitude !== undefined ? requestData.qrtr_letitude : existingRow.qrtr_letitude,
+            gMapLink: requestData.map_loc !== undefined ? requestData.map_loc : existingRow.map_loc
+          },
+          {
+            excludeSourceType: 'data2',
+            excludeSourceId: targetId,
+            allowBlankIdentity: true
+          }
+        );
+        if (reg.conflict) {
+          return res.status(400).send({ status: false, message: reg.message });
+        }
+        if (reg.unit) {
+          newData.quarterUnitId = reg.unit.id;
+          await upsertHistoryForSource(db, {
+            quarterUnitId: reg.unit.id,
+            source_type: 'data2',
+            source_record_id: Number(targetId)
+          });
+        }
+      }
 
       const result = await quarterAllotmentModel.update(newData, { where: { id: targetId } });
       return res.status(200).send({ status: true, message: 'Quarter allotment updated successfully', data: result });

@@ -510,6 +510,13 @@
                 <option *ngFor="let data of departmentName" [value]="data.id">{{data.dept_name}}</option>
               </select>
             </div>
+            <div class="filter-item">
+              <select class="form-control" (change)="FilterChangeOccupancy($event)" [(ngModel)]="filter.occupancy">
+                <option value="Occupied">Occupied ({{occupiedCount}})</option>
+                <option value="Vacant">Vacant ({{vacantCount}})</option>
+                <option value="All">All ({{occupiedCount + vacantCount}})</option>
+              </select>
+            </div>
             <button mat-raised-button class="btn-reset" (click)="resetFilter()" title="Reset Filters">
               <i class="fas fa-recycle"></i> reset
             </button>
@@ -518,7 +525,7 @@
             <button mat-raised-button color="purple" (click)="downloadPDF()">
               <i class="fas fa-download"></i> Download
             </button>
-            <button mat-raised-button color="primary" data-toggle="modal" data-target="#exampleModal">
+            <button id="openAddQuarterModalBtn" mat-raised-button color="primary" data-toggle="modal" data-target="#exampleModal">
               <i class="fas fa-plus"></i> Quarter details
             </button>
           </div>
@@ -574,6 +581,16 @@
           <ng-container matColumnDef="qrtr_no">
             <th mat-sort-header mat-header-cell *matHeaderCellDef> Qtr Number </th>
             <td mat-cell *matCellDef="let element"> {{element.qrtr_no}} </td>
+          </ng-container>
+
+          <!-- Occupancy Column -->
+          <ng-container matColumnDef="occupancy">
+            <th mat-header-cell *matHeaderCellDef class="text-center"> Status </th>
+            <td mat-cell *matCellDef="let element" class="text-center">
+              <span class="badge" [ngClass]="element.is_vacant ? 'badge-warning' : 'badge-success'">
+                {{ element.is_vacant ? 'Vacant' : 'Occupied' }}
+              </span>
+            </td>
           </ng-container>
 
           <!-- Action Column -->
@@ -866,15 +883,138 @@
           </button>
         </div>
         <div class="modal-body">
-          <div class="row">
-            <div class="col-12" *ngIf="selectedQuarter.table_from != 'data2'">
-              <button *ngIf="!isEditing" (click)="toggleEdit()" class="btn btn-primary">Edit</button>
-              <button *ngIf="isEditing" (click)="toggleEdit()" class="btn btn-danger">Cancel</button>
+          <div class="row mb-3">
+            <div class="col-12 d-flex flex-wrap align-items-center justify-content-between">
+              <div>
+                <button *ngIf="!isEditing && !selectedQuarter.is_vacant && selectedQuarter.table_from != 'data2'"
+                  (click)="toggleEdit()" class="btn btn-primary mr-2">
+                  <i class="fas fa-edit mr-1"></i> Edit
+                </button>
+                <button *ngIf="isEditing" (click)="toggleEdit()" class="btn btn-danger mr-2">Cancel</button>
+
+                <button *ngIf="!isEditing && !selectedQuarter.is_vacant"
+                  type="button" class="btn btn-warning mr-2"
+                  [disabled]="!selectedQuarter.quarter_unit_id"
+                  [title]="selectedQuarter.quarter_unit_id ? 'Mark quarter as vacant and keep allottee in history' : 'Assign Location, Sector, Type, and Quarter No first'"
+                  (click)="openVacatePrompt()">
+                  <i class="fas fa-door-open mr-1"></i> Mark as Vacant
+                </button>
+
+                <button *ngIf="!isEditing && selectedQuarter.is_vacant"
+                  type="button" class="btn btn-success mr-2"
+                  (click)="openReallotModal(selectedQuarter)">
+                  <i class="fas fa-user-plus mr-1"></i> Re-allot to New Occupant
+                </button>
+
+                <button *ngIf="!isEditing && selectedQuarter.quarter_unit_id"
+                  type="button" class="btn btn-outline-info"
+                  (click)="toggleHistorySection()">
+                  <i class="fas fa-history mr-1"></i>
+                  {{ showHistorySection ? 'Hide History' : ('History (' + (selectedQuarter.history_count || 0) + ')') }}
+                </button>
+              </div>
+              <span class="badge p-2" [ngClass]="selectedQuarter.is_vacant ? 'badge-warning' : 'badge-success'">
+                {{ selectedQuarter.is_vacant ? 'Vacant' : 'Occupied' }}
+              </span>
             </div>
           </div>
+
+          <!-- Mark as Vacant confirmation form -->
+          <div *ngIf="showVacateForm && !isEditing" class="card border-warning mb-3">
+            <div class="card-header bg-warning text-dark py-2 font-weight-bold">
+              Mark Quarter as Vacant (Record will be kept in History)
+            </div>
+            <div class="card-body py-3">
+              <div class="form-row">
+                <div class="form-group col-md-4 mb-2">
+                  <label class="mb-1">Vacated Date <span class="text-danger">*</span></label>
+                  <input type="date" class="form-control form-control-sm"
+                    [(ngModel)]="vacateForm.vacated_at" name="vacated_at">
+                </div>
+                <div class="form-group col-md-8 mb-2">
+                  <label class="mb-1">Remark (Transfer / Retirement / Surrender)</label>
+                  <input type="text" class="form-control form-control-sm"
+                    placeholder="Optional remark"
+                    [(ngModel)]="vacateForm.vacant_remark" name="vacant_remark">
+                </div>
+              </div>
+              <div class="text-right">
+                <button type="button" class="btn btn-sm btn-secondary mr-2"
+                  (click)="cancelVacatePrompt()">Cancel</button>
+                <button type="button" class="btn btn-sm btn-warning font-weight-bold"
+                  [disabled]="isVacating" (click)="confirmVacateQuarter()">
+                  {{ isVacating ? 'Updating...' : 'Confirm Mark Vacant' }}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Occupancy History Timeline -->
+          <div *ngIf="showHistorySection && !isEditing" class="card border-info mb-3">
+            <div class="card-header bg-light py-2 d-flex justify-content-between align-items-center">
+              <strong><i class="fas fa-history mr-1 text-info"></i> Quarter Occupancy History</strong>
+              <small class="text-muted">{{selectedQuarter.location_name}} / {{selectedQuarter.sctor_name}} / {{selectedQuarter.qrtr_type}} / Qtr {{selectedQuarter.qrtr_no}}</small>
+            </div>
+            <div class="card-body p-2">
+              <div *ngIf="unitHistoryLoading" class="text-center py-3 text-muted">Loading history...</div>
+              <div *ngIf="!unitHistoryLoading && unitHistoryList.length === 0" class="text-center py-2 text-muted">
+                No history records found.
+              </div>
+              <div class="table-responsive" *ngIf="!unitHistoryLoading && unitHistoryList.length > 0">
+                <table class="table table-sm table-bordered mb-0">
+                  <thead class="thead-light">
+                    <tr>
+                      <th>Status</th>
+                      <th>Allottee</th>
+                      <th>Aadhaar</th>
+                      <th>Dept / Designation</th>
+                      <th>Period</th>
+                      <th>Docs</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr *ngFor="let h of unitHistoryList">
+                      <td class="align-middle text-nowrap">
+                        <span class="badge" [ngClass]="h.is_current ? 'badge-success' : 'badge-secondary'">
+                          {{ h.is_current ? 'Current' : 'Vacated' }}
+                        </span>
+                        <small class="d-block text-muted">{{ h.source_label }}</small>
+                      </td>
+                      <td class="align-middle">
+                        <strong>{{ h.allottee_name }}</strong>
+                        <small class="d-block text-muted" *ngIf="h.dob">DOB: {{ h.dob | date:'dd-MM-yyyy' }}</small>
+                      </td>
+                      <td class="align-middle text-nowrap">{{ h.aadhaar_number || '-' }}</td>
+                      <td class="align-middle">
+                        {{ h.dept_name || '-' }}
+                        <small class="d-block text-muted" *ngIf="h.designation && h.designation !== '-'">{{ h.designation }}</small>
+                      </td>
+                      <td class="align-middle text-nowrap">
+                        <small class="d-block" *ngIf="h.allotted_date">Allotted: {{ h.allotted_date | date:'dd-MM-yyyy' }}</small>
+                        <small class="d-block text-danger" *ngIf="h.vacated_date">Vacated: {{ h.vacated_date | date:'dd-MM-yyyy' }}</small>
+                        <small class="d-block text-muted" *ngIf="h.vacant_remark">{{ h.vacant_remark }}</small>
+                      </td>
+                      <td class="align-middle text-nowrap">
+                        <a *ngIf="h.allotment_order" target="_blank" [href]="getDocUrl(h.allotment_order)" class="btn btn-xs btn-outline-primary mr-1">Order</a>
+                        <a *ngIf="h.aadhaar_doc" target="_blank" [href]="getDocUrl(h.aadhaar_doc)" class="btn btn-xs btn-outline-info">Aadhaar</a>
+                        <span class="text-muted" *ngIf="!h.allotment_order && !h.aadhaar_doc">-</span>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
           <div *ngIf="!isEditing">
+            <div class="alert alert-warning py-2 px-3" *ngIf="selectedQuarter.is_vacant">
+              <strong>Quarter Currently Vacant</strong>
+              <span *ngIf="selectedQuarter.vacated_date"> &mdash; Vacated on {{ selectedQuarter.vacated_date | date:'dd-MM-yyyy' }}</span>
+              <span *ngIf="selectedQuarter.vacant_remark"> ({{ selectedQuarter.vacant_remark }})</span>.
+              Showing last occupant below for reference.
+            </div>
             <div class="form-group row">
-              <div class="col-sm-4"><b>Allottee Name</b></div>
+              <div class="col-sm-4"><b>{{ selectedQuarter.is_vacant ? 'Last Allottee Name' : 'Allottee Name' }}</b></div>
               <div class="col-sm-8">
                 : {{selectedQuarter.allottee_name}}
               </div>
@@ -885,19 +1025,12 @@
                 : {{selectedQuarter.aadhaar_number || '-'}}
               </div>
             </div>
-            <div class="form-group row"
-              *ngIf="(selectedQuarter.table_from == 'data1' && selectedQuarter.aadhaar_doc) || (selectedQuarter.table_from != 'data1' && selectedQuarter.userId && selectedQuarter.adhar)">
+            <div class="form-group row" *ngIf="selectedQuarter.aadhaar_doc || selectedQuarter.adhar">
               <div class="col-sm-4"><b>Aadhaar Card</b></div>
-              <div class="col-sm-8" *ngIf="selectedQuarter.table_from == 'data1'">
-                :
-                <a target="_blank" [href]="endpoint + '/docs/quarter_user/' + selectedQuarter.aadhaar_doc">
-                  <i class="far fa-id-card fa-2x"></i> View
-                </a>
-              </div>
-              <div class="col-sm-8" *ngIf="selectedQuarter.table_from != 'data1'">
+              <div class="col-sm-8">
                 :
                 <a target="_blank"
-                  [href]="endpoint + '/docs/user/' + selectedQuarter.userId + '_/' + selectedQuarter.adhar">
+                  [href]="getDocUrl(selectedQuarter.aadhaar_doc || selectedQuarter.adhar, selectedQuarter.table_from, selectedQuarter.userId)">
                   <i class="far fa-id-card fa-2x"></i> View
                 </a>
               </div>
@@ -964,16 +1097,9 @@
             </div>
             <div class="form-group row" *ngIf="selectedQuarter.allotment_order">
               <div class="col-sm-4"><b>Allotment Order (jpeg/jpg/pdf)</b></div>
-              <div class="col-sm-8" *ngIf="selectedQuarter.table_from == 'data1'">
+              <div class="col-sm-8">
                 :
-                <a target="_blank" [href]="endpoint + '/docs/quarter_user/' + selectedQuarter.allotment_order">
-                  <i class="far fa-image fa-2x"></i>
-                </a>
-              </div>
-              <div class="col-sm-8" *ngIf="selectedQuarter.table_from == 'data3'">
-                :
-                <a target="_blank"
-                  [href]="endpoint + '/docs/user/'+ selectedQuarter.userId +'_/' + selectedQuarter.allotment_order">
+                <a target="_blank" [href]="getDocUrl(selectedQuarter.allotment_order, selectedQuarter.table_from, selectedQuarter.userId)">
                   <i class="far fa-image fa-2x"></i>
                 </a>
               </div>
@@ -981,16 +1107,9 @@
 
             <div class="form-group row" *ngIf="selectedQuarter.photo_1">
               <div class="col-sm-4"><b>Photo 1 (jpeg/jpg/pdf)</b></div>
-              <div class="col-sm-8" *ngIf="selectedQuarter.table_from == 'data1'">
+              <div class="col-sm-8">
                 :
-                <a target="_blank" [href]="endpoint + '/docs/quarter_user/' + selectedQuarter.photo_1">
-                  <i class="far fa-image fa-2x"></i>
-                </a>
-              </div>
-              <div class="col-sm-8" *ngIf="selectedQuarter.table_from == 'data3'">
-                :
-                <a target="_blank"
-                  [href]="endpoint + '/docs/user/'+ selectedQuarter.userId +'_/' + selectedQuarter.photo_1">
+                <a target="_blank" [href]="getDocUrl(selectedQuarter.photo_1, selectedQuarter.table_from, selectedQuarter.userId)">
                   <i class="far fa-image fa-2x"></i>
                 </a>
               </div>
@@ -998,16 +1117,9 @@
 
             <div class="form-group row" *ngIf="selectedQuarter.photo_2">
               <div class="col-sm-4"><b>Photo 2 (jpeg/jpg/pdf)</b></div>
-              <div class="col-sm-8" *ngIf="selectedQuarter.table_from == 'data1'">
+              <div class="col-sm-8">
                 :
-                <a target="_blank" [href]="endpoint + '/docs/quarter_user/' + selectedQuarter.photo_2">
-                  <i class="far fa-image fa-2x"></i>
-                </a>
-              </div>
-              <div class="col-sm-8" *ngIf="selectedQuarter.table_from == 'data3'">
-                :
-                <a target="_blank"
-                  [href]="endpoint + '/docs/user/'+ selectedQuarter.userId +'_/' + selectedQuarter.photo_2">
+                <a target="_blank" [href]="getDocUrl(selectedQuarter.photo_2, selectedQuarter.table_from, selectedQuarter.userId)">
                   <i class="far fa-image fa-2x"></i>
                 </a>
               </div>
@@ -1015,16 +1127,9 @@
 
             <div class="form-group row" *ngIf="selectedQuarter.photo_3">
               <div class="col-sm-4"><b>Photo 3 (jpeg/jpg/pdf)</b></div>
-              <div class="col-sm-8" *ngIf="selectedQuarter.table_from == 'data1'">
+              <div class="col-sm-8">
                 :
-                <a target="_blank" [href]="endpoint + '/docs/quarter_user/' + selectedQuarter.photo_3">
-                  <i class="far fa-image fa-2x"></i>
-                </a>
-              </div>
-              <div class="col-sm-8" *ngIf="selectedQuarter.table_from == 'data3'">
-                :
-                <a target="_blank"
-                  [href]="endpoint + '/docs/user/'+ selectedQuarter.userId +'_/' + selectedQuarter.photo_3">
+                <a target="_blank" [href]="getDocUrl(selectedQuarter.photo_3, selectedQuarter.table_from, selectedQuarter.userId)">
                   <i class="far fa-image fa-2x"></i>
                 </a>
               </div>
@@ -1032,16 +1137,9 @@
 
             <div class="form-group row" *ngIf="selectedQuarter.photo_4">
               <div class="col-sm-4"><b>Photo 4 (jpeg/jpg/pdf)</b></div>
-              <div class="col-sm-8" *ngIf="selectedQuarter.table_from == 'data1'">
+              <div class="col-sm-8">
                 :
-                <a target="_blank" [href]="endpoint + '/docs/quarter_user/' + selectedQuarter.photo_4">
-                  <i class="far fa-image fa-2x"></i>
-                </a>
-              </div>
-              <div class="col-sm-8" *ngIf="selectedQuarter.table_from == 'data3'">
-                :
-                <a target="_blank"
-                  [href]="endpoint + '/docs/user/'+ selectedQuarter.userId +'_/' + selectedQuarter.photo_4">
+                <a target="_blank" [href]="getDocUrl(selectedQuarter.photo_4, selectedQuarter.table_from, selectedQuarter.userId)">
                   <i class="far fa-image fa-2x"></i>
                 </a>
               </div>
@@ -1222,7 +1320,7 @@
                     class="fas fa-upload"></i></button>
               </div>
               <div class="col-md-2" *ngIf="selectedQuarter.aadhaar_doc">
-                <a target="_blank" [href]="endpoint + '/docs/quarter_user/' + selectedQuarter.aadhaar_doc"
+                <a target="_blank" [href]="getDocUrl(selectedQuarter.aadhaar_doc, selectedQuarter.table_from, selectedQuarter.userId)"
                   class="text-success">
                   <i class="fas fa-check text-success"></i> Uploaded
                 </a>

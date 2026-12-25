@@ -5,6 +5,8 @@ const quarterModel = require("../models").quarter;
 const applicationModel = require("../models").application;
 const nonAccomodation = require("../models").nonAccomodation;
 const quarterAllotmentModel = require("../models").quarterAllotment;
+const quarterUnitModel = require("../models").quarterUnit;
+const quarterHistoryModel = require("../models").quarterHistory;
 const encroachmentModel = require("../models").encroachment;
 const repairMaintainModel = require("../models").repairMaintain;
 const courtCaseModel = require("../models").courtCase;
@@ -21,22 +23,13 @@ module.exports = {
         }
       });
 
-      const quarterOnlyCount = await quarterModel.count({
-        where: { status: 1 }
+      const quarterCount = await quarterHistoryModel.count({
+        where: { is_current: true, status: '1' }
       });
 
-      const quarterAllotmentCount = await quarterAllotmentModel.count({
-        where: { status: "Approved" }
+      const vacantQuarterCount = await quarterUnitModel.count({
+        where: { occupancy_status: 'Vacant', status: '1' }
       });
-
-      const freshApllicationAllotCount = await applicationModel.count({
-        where: {
-          status: "Allotted",
-          is_deleted: "No"
-        }
-      });
-
-      const quarterCount = quarterOnlyCount + quarterAllotmentCount + freshApllicationAllotCount;
 
       const applicationCount = await applicationModel.count({
         where: {
@@ -83,6 +76,7 @@ module.exports = {
         departmentCount,
         encroachCount,
         quarterCount,
+        vacantQuarterCount,
         applicationCount,
         renewalCount,
         nonAcooCount,

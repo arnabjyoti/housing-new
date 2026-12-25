@@ -28,6 +28,10 @@ module.exports = (sequelize, type) => {
         renewal_date: { type: 'DATE' },
         allottedDate: { type: 'DATE' },
         is_deleted: type.STRING,
+        quarterUnitId: {
+            type: type.INTEGER,
+            allowNull: true,
+        },
     },
     {}
     );
@@ -35,6 +39,7 @@ module.exports = (sequelize, type) => {
         application.belongsTo(models.sector);
         application.belongsTo(models.location);
         application.belongsTo(models.quarter);
+        application.belongsTo(models.quarterUnit, { foreignKey: 'quarterUnitId', constraints: false });
         application.belongsTo(models.users);
         application.belongsTo(models.department);
     };

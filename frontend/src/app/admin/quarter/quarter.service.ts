@@ -433,4 +433,55 @@ export class QuarterService {
     );
   }
 
+  getQuarterUnits(callback: any) {
+    const ENDPOINT = `${environment.BASE_URL}/api/getQuarterUnits`;
+    this.http.get(ENDPOINT).subscribe(
+      (response) => {
+        return callback && callback(response);
+      },
+      (error) => {
+        return callback && callback(error);
+      }
+    );
+  }
+
+  getQuarterUnitsList(callback: any) {
+    const ENDPOINT = `${environment.BASE_URL}/api/getQuarterUnitsList`;
+    this.http.get(ENDPOINT).subscribe(
+      (response) => {
+        return callback && callback(response);
+      },
+      (error) => {
+        return callback && callback(error);
+      }
+    );
+  }
+
+  getQuarterHistory(unitId: any, callback: any) {
+    const ENDPOINT = `${environment.BASE_URL}/api/quarterHistory/${unitId}`;
+    this.http.get(ENDPOINT).subscribe(
+      (response) => {
+        return callback && callback(response);
+      },
+      (error) => {
+        return callback && callback(error?.error || { status: false, message: 'Failed to load quarter history.' });
+      }
+    );
+  }
+
+  vacateQuarter(
+    payload: { historyId?: number | null; table_from: string; id: number; vacated_at: string; vacant_remark?: string },
+    callback: any
+  ) {
+    const ENDPOINT = `${environment.BASE_URL}/api/vacateQuarter`;
+    this.http.post(ENDPOINT, payload).subscribe(
+      (response) => {
+        return callback && callback(response);
+      },
+      (error) => {
+        return callback && callback(error?.error || { status: false, message: 'Failed to mark quarter as vacant.' });
+      }
+    );
+  }
+
 }

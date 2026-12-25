@@ -1,12 +1,15 @@
 'use strict';
 
-const applicationModel = require('../models').application;
-const usersModel = require('../models').users;
-const departmentModel = require('../models').department;
-const sectorModel = require('../models').sector;
-const locationModel = require('../models').location;
-const quarterAllotmentModel = require('../models').quarterAllotment;
-const quarterModel = require('../models').quarter;
+const db = require('../models');
+const applicationModel = db.application;
+const usersModel = db.users;
+const departmentModel = db.department;
+const sectorModel = db.sector;
+const locationModel = db.location;
+const quarterAllotmentModel = db.quarterAllotment;
+const quarterModel = db.quarter;
+const quarterUnitModel = db.quarterUnit;
+const quarterHistoryModel = db.quarterHistory;
 const path = require('path');
 const { Op } = require('sequelize');
 const Sequelize = require('sequelize');
@@ -16,6 +19,11 @@ const config = require(path.join(__dirname, '/../config/config.json'))[env];
 
 const { createUploadConfig, createEntityDirectory } = require('../helpers/fileUploadHelper');
 const { normalizeQuarterIdentity, findQuarterDuplicate } = require('../helpers/quarterDuplicatesHelper');
+const {
+  resolveDocPath,
+  findOrRegisterQuarterUnit,
+  upsertHistoryForSource
+} = require('../helpers/quarterRegistryHelper');
 
 // ─── Multer config ────────────────────────────────────────────────────────────
 const upload_config = createUploadConfig({
@@ -177,12 +185,79 @@ module.exports = {
       .catch(err => dbError(res, err));
   },
 
-  allotedFreshQuarter(req, res) {
-    const r = req.body.requestObject;
-    applicationModel
-      .update({ status: 'Allotted', allottedDate: r.allottedDate }, { where: { id: r.rqstId } })
-      .then(() => res.status(200).send({ message: r.rqstId, status: true }))
-      .catch(err => dbError(res, err));
+  async allotedFreshQuarter(req, res) {
+    try {
+      const r = req.body.requestObject || {};
+      const existing = await applicationModel.findByPk(r.rqstId, {
+        include: [{ model: usersModel, required: false }],
+        raw: true
+      });
+      if (!existing) {
+        return res.status(404).send({ status: false, message: 'Application not found.' });
+      }
+
+      const locId = r.loc_id !== undefined ? r.loc_id : existing.locationId;
+      const secId = r.sec_id !== undefined ? r.sec_id : existing.sectorId;
+      const qrtrType = r.qrtr_type !== undefined ? r.qrtr_type : existing.qrtr_type;
+      const qrtrNo = r.qrtr_no !== undefined ? r.qrtr_no : existing.qrtr_no;
+
+      const reg = await findOrRegisterQuarterUnit(
+        db,
+        { loc_id: locId, sec_id: secId, qrtr_type: qrtrType, qrtr_no: qrtrNo },
+        {
+          qrtr_longitude: existing.qrtr_longitude,
+          qrtr_letitude: existing.qrtr_letitude,
+          gMapLink: existing.map_loc
+        },
+        {
+          excludeSourceType: 'data3',
+          excludeSourceId: existing.id,
+          allowBlankIdentity: true
+        }
+      );
+
+      if (reg.conflict) {
+        return res.status(400).send({ status: false, message: reg.message });
+      }
+
+      const quarterUnitId = reg.unit ? reg.unit.id : (existing.quarterUnitId || null);
+      const updateFields = { status: 'Allotted', allottedDate: r.allottedDate };
+      if (reg.unit) {
+        updateFields.locationId = reg.unit.locationId;
+        updateFields.sectorId = reg.unit.sectorId;
+        updateFields.qrtr_type = reg.unit.qrtr_type;
+        updateFields.qrtr_no = reg.unit.qrtr_no;
+        updateFields.quarterUnitId = reg.unit.id;
+      }
+
+      await applicationModel.update(updateFields, { where: { id: r.rqstId } });
+
+      const userId = existing.userId || existing['user.id'] || null;
+      const allotteeName = existing['user.id']
+        ? `${existing['user.f_name'] || ''} ${existing['user.l_name'] || ''}`.trim()
+        : '';
+
+      await upsertHistoryForSource(db, {
+        quarterUnitId,
+        source_type: 'data3',
+        source_record_id: Number(r.rqstId),
+        userId,
+        allottee_name: allotteeName || null,
+        aadhaar_number: existing['user.aadhaar_number'] || null,
+        aadhaar_doc: resolveDocPath(existing['user.adhar'], 'data3', userId) || null,
+        dob: existing['user.dob'] || null,
+        designation: existing['user.designation'] || null,
+        departmentId: existing['user.departmentId'] || existing.departmentId || null,
+        allotment_order: resolveDocPath(existing.allot_order, 'data3', userId) || null,
+        allotted_date: r.allottedDate || existing.start_date || existing.apply_date || null,
+        is_current: true,
+        status: '1'
+      });
+
+      return res.status(200).send({ message: r.rqstId, status: true });
+    } catch (err) {
+      return dbError(res, err);
+    }
   },
 
   getApproveFreshData(req, res) {
@@ -230,11 +305,20 @@ module.exports = {
         });
       }
 
+      const existing = await applicationModel.findByPk(requestData.id, {
+        include: [{ model: usersModel, required: false }],
+        raw: true
+      });
+      if (!existing) {
+        return res.status(404).send({ status: false, message: 'Quarter not found.' });
+      }
+
       const quarterDup = await findQuarterDuplicate(
         {
           quarter: quarterModel,
           quarterAllotment: quarterAllotmentModel,
-          application: applicationModel
+          application: applicationModel,
+          quarterHistory: quarterHistoryModel
         },
         {
           ...quarterIdentity,
@@ -250,19 +334,61 @@ module.exports = {
         });
       }
 
-      const updateResult = await applicationModel.update(
+      const userId = existing.userId || existing['user.id'] || null;
+      const reg = await findOrRegisterQuarterUnit(
+        db,
+        quarterIdentity,
         {
-          qrtr_no: quarterIdentity.qrtrNo,
-          qrtr_type: quarterIdentity.qrtrType,
-          sectorId: quarterIdentity.secId,
-          locationId: quarterIdentity.locId
+          qrtr_longitude: requestData.qrtr_longitude !== undefined ? requestData.qrtr_longitude : existing.qrtr_longitude,
+          qrtr_letitude: requestData.qrtr_letitude !== undefined ? requestData.qrtr_letitude : existing.qrtr_letitude,
+          gMapLink: requestData.gMapLink !== undefined ? requestData.gMapLink : existing.map_loc,
+          photo_1: resolveDocPath(existing.photo_1, 'data3', userId),
+          photo_2: resolveDocPath(existing.photo_2, 'data3', userId),
+          photo_3: resolveDocPath(existing.photo_3, 'data3', userId),
+          photo_4: resolveDocPath(existing.photo_4, 'data3', userId)
         },
-        { where: { id: requestData.id } }
+        {
+          excludeSourceType: 'data3',
+          excludeSourceId: requestData.id
+        }
       );
 
-      if (updateResult[0] === 0) {
-        return res.status(404).send({ status: false, message: 'Quarter not found or nothing changed.' });
+      if (reg.conflict) {
+        return res.status(400).send({ status: false, message: reg.message });
       }
+
+      const appUpdateFields = {
+        qrtr_no: quarterIdentity.qrtrNo,
+        qrtr_type: quarterIdentity.qrtrType,
+        sectorId: quarterIdentity.secId,
+        locationId: quarterIdentity.locId,
+        quarterUnitId: reg.unit ? reg.unit.id : null
+      };
+      if (requestData.gMapLink !== undefined) appUpdateFields.map_loc = requestData.gMapLink;
+      if (requestData.qrtr_longitude !== undefined) appUpdateFields.qrtr_longitude = requestData.qrtr_longitude;
+      if (requestData.qrtr_letitude !== undefined) appUpdateFields.qrtr_letitude = requestData.qrtr_letitude;
+
+      await applicationModel.update(appUpdateFields, { where: { id: requestData.id } });
+
+      const allotteeName = existing['user.id']
+        ? `${existing['user.f_name'] || ''} ${existing['user.l_name'] || ''}`.trim()
+        : '';
+
+      await upsertHistoryForSource(db, {
+        quarterUnitId: reg.unit ? reg.unit.id : null,
+        source_type: 'data3',
+        source_record_id: Number(requestData.id),
+        userId,
+        allottee_name: allotteeName || null,
+        aadhaar_number: existing['user.aadhaar_number'] || null,
+        aadhaar_doc: resolveDocPath(existing['user.adhar'], 'data3', userId) || null,
+        dob: existing['user.dob'] || null,
+        designation: existing['user.designation'] || null,
+        departmentId: existing['user.departmentId'] || existing.departmentId || null,
+        allotment_order: resolveDocPath(existing.allot_order, 'data3', userId) || null,
+        allotted_date: existing.allottedDate || existing.start_date || existing.apply_date || null
+      });
+
       return res.status(200).send({ status: true, message: 'Quarter updated successfully.' });
     } catch (err) {
       if (!res.headersSent) return dbError(res, err);
@@ -270,22 +396,39 @@ module.exports = {
   },
 
   // ── Update allotted photo ─────────────────────────────────────────────────
-  updateQuarterAllotedPhoto(req, res) {
-    const photoMap = {
-      Allot: 'allot_order',
-      photo1: 'photo_1',
-      photo2: 'photo_2',
-      photo3: 'photo_3',
-      photo4: 'photo_4'
-    };
-    const fieldKey = photoMap[req.body.photo_number];
-    if (!fieldKey) {
-      return res.status(400).send({ status: false, message: 'Invalid photo number' });
+  async updateQuarterAllotedPhoto(req, res) {
+    try {
+      const photoMap = {
+        Allot: 'allot_order',
+        photo1: 'photo_1',
+        photo2: 'photo_2',
+        photo3: 'photo_3',
+        photo4: 'photo_4'
+      };
+      const fieldKey = photoMap[req.body.photo_number];
+      if (!fieldKey) {
+        return res.status(400).send({ status: false, message: 'Invalid photo number' });
+      }
+      const filename = req.file ? req.file.filename : null;
+      await applicationModel.update({ [fieldKey]: filename }, { where: { id: req.body.dbid } });
+
+      const histRow = await quarterHistoryModel.findOne({
+        where: { source_type: 'data3', source_record_id: req.body.dbid },
+        raw: true
+      });
+      if (histRow) {
+        const effectiveUserId = histRow.userId || req.body.userId;
+        const docPath = resolveDocPath(filename, 'data3', effectiveUserId);
+        if (req.body.photo_number === 'Allot') {
+          await quarterHistoryModel.update({ allotment_order: docPath }, { where: { id: histRow.id } });
+        } else if (histRow.quarterUnitId) {
+          await quarterUnitModel.update({ [fieldKey]: docPath }, { where: { id: histRow.quarterUnitId } });
+        }
+      }
+
+      return res.status(200).send({ message: req.body.dbid, status: true, filename });
+    } catch (err) {
+      return dbError(res, err);
     }
-    const filename = req.file ? req.file.filename : null;
-    applicationModel
-      .update({ [fieldKey]: filename }, { where: { id: req.body.dbid } })
-      .then(() => res.status(200).send({ message: req.body.dbid, status: true }))
-      .catch(err => dbError(res, err));
   }
 };
